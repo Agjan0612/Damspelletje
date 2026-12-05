@@ -26,7 +26,7 @@
 import { loadSettings } from './storage.js';
 
 export const SPEECH_RATE = 0.9; // iets rustiger dan normaal
-export const SPEECH_PITCH = 1.1; // een tikje hoger: klinkt vriendelijker
+export const SPEECH_PITCH = 1.0; // normale toon: hoger maakte de computerstem vreemder
 export const REPEAT_MS = 4000; // dezelfde zin binnen 4 s: niet nog eens
 
 // ---------------------------------------------------------------------------
