@@ -1,0 +1,112 @@
+[
+  {
+    "file": "nl_BE-nathalie-medium.mp3",
+    "voice": "nl_BE-nathalie-medium",
+    "speaker": null,
+    "quality": "medium",
+    "language": "nl_BE",
+    "license": "CC0",
+    "dataset": "github.com/OHF-Voice/voice-datasets",
+    "sizeOnnxMB": 63.2
+  },
+  {
+    "file": "nl_BE-rdh-medium.mp3",
+    "voice": "nl_BE-rdh-medium",
+    "speaker": null,
+    "quality": "medium",
+    "language": "nl_BE",
+    "license": "CC0",
+    "dataset": "github.com/r-dh/dutch-vl-tts",
+    "sizeOnnxMB": 63.2
+  },
+  {
+    "file": "nl_BE-flemishguy-medium.mp3",
+    "voice": "nl_BE-flemishguy-medium",
+    "speaker": null,
+    "quality": "medium",
+    "language": "nl_BE",
+    "license": "CC0",
+    "dataset": "github.com/OHF-Voice/voice-datasets",
+    "sizeOnnxMB": 63.2
+  },
+  {
+    "file": "nl_NL-alex-medium.mp3",
+    "voice": "nl_NL-alex-medium",
+    "speaker": null,
+    "quality": "medium",
+    "language": "nl_NL",
+    "license": "CC0",
+    "dataset": "github.com/OHF-Voice/voice-datasets",
+    "sizeOnnxMB": 63.2
+  },
+  {
+    "file": "nl_NL-pim-medium.mp3",
+    "voice": "nl_NL-pim-medium",
+    "speaker": null,
+    "quality": "medium",
+    "language": "nl_NL",
+    "license": "CC0",
+    "dataset": "github.com/OHF-Voice/voice-datasets",
+    "sizeOnnxMB": 63.2
+  },
+  {
+    "file": "nl_NL-ronnie-medium.mp3",
+    "voice": "nl_NL-ronnie-medium",
+    "speaker": null,
+    "quality": "medium",
+    "language": "nl_NL",
+    "license": "CC0",
+    "dataset": "github.com/OHF-Voice/voice-datasets",
+    "sizeOnnxMB": 63.2
+  },
+  {
+    "file": "nl_NL-mls_5809-low.mp3",
+    "voice": "nl_NL-mls_5809-low",
+    "speaker": null,
+    "quality": "low",
+    "language": "nl_NL",
+    "license": "CC-BY 4.0",
+    "dataset": "Multilingual LibriSpeech, Nederlands (openslr.org/94)",
+    "sizeOnnxMB": 63.1
+  },
+  {
+    "file": "nl_NL-mls_7432-low.mp3",
+    "voice": "nl_NL-mls_7432-low",
+    "speaker": null,
+    "quality": "low",
+    "language": "nl_NL",
+    "license": "CC-BY 4.0",
+    "dataset": "Multilingual LibriSpeech, Nederlands (openslr.org/94)",
+    "sizeOnnxMB": 63.1
+  },
+  {
+    "file": "nl_NL-mls-medium-s880.mp3",
+    "voice": "nl_NL-mls-medium",
+    "speaker": "880",
+    "quality": "medium",
+    "language": "nl_NL",
+    "license": "CC-BY 4.0",
+    "dataset": "Multilingual LibriSpeech, Nederlands (openslr.org/94)",
+    "sizeOnnxMB": 76.6
+  },
+  {
+    "file": "nl_NL-mls-medium-s2981.mp3",
+    "voice": "nl_NL-mls-medium",
+    "speaker": "2981",
+    "quality": "medium",
+    "language": "nl_NL",
+    "license": "CC-BY 4.0",
+    "dataset": "Multilingual LibriSpeech, Nederlands (openslr.org/94)",
+    "sizeOnnxMB": 76.6
+  },
+  {
+    "file": "nl_NL-mls-medium-s7588.mp3",
+    "voice": "nl_NL-mls-medium",
+    "speaker": "7588",
+    "quality": "medium",
+    "language": "nl_NL",
+    "license": "CC-BY 4.0",
+    "dataset": "Multilingual LibriSpeech, Nederlands (openslr.org/94)",
+    "sizeOnnxMB": 76.6
+  }
+]
