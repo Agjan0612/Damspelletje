@@ -20,6 +20,7 @@ Arnout is geen programmeur: leg keuzes kort en in gewone taal uit (Nederlands).
     (localStorage) · `badges.js` badges en bordthema's · `rewards-ui.js`
     Prijzenkast en badgemelding · `profiles-ui.js` "Wie speelt er?", dier
     kiezen en de hoek voor ouders · `speech.js` spraak en geluidjes
+    · `celebrate.js` feest bij succes (buitbakje, sterretjes, confetti)
   - `style.css` · `tests.js` + `tests.html` (tests)
   - Later: `manifest.json`, `sw.js`.
 - Code in het Engels, commentaar en teksten voor het kind in het Nederlands.
@@ -72,8 +73,9 @@ Arnout is geen programmeur: leg keuzes kort en in gewone taal uit (Nederlands).
 
 ## Stand van zaken (bijwerken aan het eind van elke sessie)
 
-Laatst bijgewerkt: 25 oktober 2026, na pull request #8 (tussenstap
-"lievere stem"). Die is samengevoegd in `main`.
+Laatst bijgewerkt: 5 december 2026, na "Leuker, stap 1: Feest bij elk
+succes" (branch `claude/feest-bij-succes`, pull request naar `main`). Het
+plan `docs/plan-leuker.md` is goedgekeurd door Arnout.
 
 ### Wat er klaar is
 - Fase 0–7 en de tussenstap "lievere stem", allemaal samengevoegd in `main`. Zie README voor de tabel.
@@ -86,15 +88,14 @@ Laatst bijgewerkt: 25 oktober 2026, na pull request #8 (tussenstap
   - Dammie praat (Nederlandse stem van het apparaat) en zachte geluidjes.
   - Lievere stem: vrouwenstem eerst, geen robotstemmen, per kind een stem
     te kiezen in de hoek voor ouders.
-  - 182 tests in Node, allemaal groen. `tests.html` test in de browser
+  - Leuker, stap 1 "Feest bij elk succes" (zie hieronder).
+  - 185 tests in Node, allemaal groen. `tests.html` test in de browser
     ook de echte worker.
 - Online via GitHub Pages: https://agjan0612.github.io/Damspelletje/
   (Pages publiceert vanaf `main`, een paar minuten na het samenvoegen).
-- Arnout test fase 6, 7 en de lievere stem nog op de iPad (zie pull
-  request #6, #7 en #8, "Testen op de iPad"). Komen daar punten uit, los
-  die dan eerst op, vóór fase 8. Let vooral op: klinkt de stem nu lief
-  (verbeterde Claire gedownload?), is de iets hogere toon prettig, en
-  werkt geluid met de stilschakelaar.
+- Arnout test "Feest bij elk succes" nog op de iPad met de kinderen (zie
+  de pull request, "Testen op de iPad"). Komen daar punten uit, los die
+  dan eerst op, vóór stap 2.
 
 ### Hoe de lessen en puzzels werken (voor wie verder bouwt)
 - **Les 1–8:** 6x6, één regel per les. **Les 9–20:** 8x8.
@@ -221,7 +222,9 @@ Laatst bijgewerkt: 25 oktober 2026, na pull request #8 (tussenstap
   maakt ze bij de eerste tik wakker.
 - **Geluidjes (`SOUNDS`):** gemaakt met Web Audio, geen bestanden. Bij een
   sprongetje (board.js), slag, dam, opdracht/partij gewonnen en een badge.
-  Geen fout-geluid. Een test bewaakt: kort (≤ 1 s) en zacht (≤ 0,25).
+  Sinds het feest ook: `loot` (stuk in het bakje), `sparkle` (sterren bij
+  het bolletje), `star1..3` (feestkaartje), `fanfare` (gewonnen) en
+  `comfort` (verloren tegen de computer). Geen fout-geluid. Een test bewaakt: kort (≤ 1 s) en zacht (≤ 0,25).
 - **Per kind aan/uit en stem:** `settings: { speech, sound, voice }` in het
   profiel, standaard aan en `voice: ''` (= vanzelf de beste), mee in de
   reservekopie. `voice` = voiceURI van de gekozen stem; staat die niet op
@@ -233,6 +236,35 @@ Laatst bijgewerkt: 25 oktober 2026, na pull request #8 (tussenstap
   nep-`AudioContext` neer, en houd bij wat er gezegd wordt. Gebruik
   `Object.defineProperty(window, 'speechSynthesis', { value: … })`:
   gewoon `window.speechSynthesis = …` werkt in Chromium niet (stil).
+
+### Hoe het feest werkt (leuker, stap 1)
+- **Eén plek:** `celebrate.js`. Hoe groter het succes, hoe groter het
+  feestje: gewone zet rustig; slaan = buit; dam = kroontje; opdracht =
+  sterren; les uit = feestkaartje; partij gewonnen = confetti.
+- **Buitbakje (`createLootTray`):** naast het bord (liggend scherm in de
+  zijkolom, staand onder het bord: klasse `has-loot` op `.game`). Het telt
+  zelf uit beginstand en huidige stand (`lootCounts`), dus terugzetten
+  klopt vanzelf. Partij: twee bakjes (jij / de computer, of wit / zwart).
+  Lessen vanaf "Slaan" en puzzels: één bakje (`loot: true` in
+  `createExerciseScreen`); witte stukken die zwart slaat, vervagen gewoon.
+- **Bord (`board.js`):** `lootTarget(kleur, extra)` zegt waar een geslagen
+  stuk heen vliegt; `animateMove` wacht tot alle stukken in het bakje
+  liggen (plop, plop, plop). Bij een dam: klasse `crowning` (gloed +
+  vallend kroontje) en gouden glitters (`burstAt(veld, 'gold')`).
+  `burstAt` en `squareCenter` gebruikt ook het opdrachtscherm.
+- **Opdracht goed:** sterretjes uit het laatste veld, de verdiende sterren
+  vliegen naar het bolletje (`flyStars`, bolletje krijgt `got` en een ★),
+  Dammie springt (`cheer`).
+- **Feestkaartje:** `showDialog({ feast: true })`: sterren één voor één
+  (`starsOneByOne`, geluid `star1..3`), confetti, Dammie danst.
+- **Partij:** `showResult(..., { mood })`: `win` = beker die stuitert,
+  confetti, `fanfare`; `loss` (tegen de computer) = Dammie wiegt, 🤗,
+  geluid `comfort`, tekst `FEAST_TEXT.comfort`. Remise: rustig.
+- **Minder beweging** (`prefers-reduced-motion`): niets vliegt of valt;
+  sterren en buit staan er meteen, geluidjes blijven.
+- **Teksten** in `FEAST_TEXT`; een test controleert uitspraak en dat er
+  niets opjagends in staat (geen "snel", "tijd", "kom terug", "fout").
+- Alles wat het feest neerzet, ruimt zichzelf binnen een paar seconden op.
 
 ### Wat de tests bewaken (zie `tests.js`)
 - Bij elke opdracht en puzzel:
@@ -265,6 +297,8 @@ Laatst bijgewerkt: 25 oktober 2026, na pull request #8 (tussenstap
 - Spraak: opschonen, alle vaste teksten goed uit te spreken, stemkeuze
   (vrouwenstem eerst, geen robot- of cloudstemmen, zelfgekozen stem),
   niet herhalen, geluidjes kort en zacht, spraak en geluid per kind.
+- Feest: buitbakje telt goed (meerslag, terugzetten, dam is geen buit),
+  feestteksten goed uit te spreken en niet opjagend, sterren-geluidjes.
 
 ### Geleerde lessen bij het bouwen
 - **Nieuwe standen:** laat een zoekhulpje (los script in de scratchpad, niet
@@ -322,12 +356,22 @@ Laatst bijgewerkt: 25 oktober 2026, na pull request #8 (tussenstap
 ### Startlijstje voor een nieuwe sessie
 1. Lees deze CLAUDE.md, de README en de delen van `docs/briefing.md` die bij
    de volgende stap horen.
-2. Draai `npm test`: er moeten 182 tests groen zijn.
+2. Draai `npm test`: er moeten 185 tests groen zijn.
 3. Maak een eigen branch vanaf de nieuwste `main`.
 4. Leg eerst een kort plan voor (in gewone taal, met een advies bij keuzes)
    en wacht op akkoord.
 
-### Afgesproken volgende stap: fase 8, PWA
+### Afgesproken volgende stap: leuker, stap 2 "Dammie leeft"
+- **Bron:** `docs/plan-leuker.md`, stap 2 (en de volgorde in §4).
+- **Inhoud:** Dammie groter met gezichtjes (blij, juichen, verbaasd,
+  nadenken, knipoog, trots, troostend), knipperen; reageert op het spel;
+  kortere zinnen (lange opdrachten in twee ballonnen); een gewone zet
+  krijgt soms een "tok" en een knikje.
+- Daarna volgens het plan: stem (stap 5, voorbeeldzinnen), mijn eigen
+  dammetje (stap 3), avonturenpad (stap 4), en pas dan fase 8 (PWA).
+- Eerst steeds een plan voorleggen.
+
+### Later: fase 8, PWA
 - **Bron:** `docs/briefing.md`, §3.1 en §3.2 (PWA, op het beginscherm,
   opslag die kan verdwijnen).
 - **Inhoud volgens de briefing:**

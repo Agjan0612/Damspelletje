@@ -3,7 +3,7 @@
 // Het lesscherm gebruikt hetzelfde bord als "samen spelen" (board.js) en
 // laat de lesmotor (lesson-engine.js) bepalen wat goed of "bijna" is.
 
-import { legalMoves, moveToString } from './rules.js';
+import { legalMoves, moveToString, play } from './rules.js';
 import { createBoardView } from './board.js';
 import { LESSONS } from './lessons.js';
 import { MINI_GAMES } from './minigames.js';
@@ -24,6 +24,7 @@ import { el, dammieBubble, dammieFace, sentence, wait, feedbackText } from './sh
 import { speak, playSound } from './speech.js';
 import { newBadges } from './badges.js';
 import { badgeNote } from './rewards-ui.js';
+import { createLootTray, flyStars, cheer, confetti, starsOneByOne, FEAST_TEXT } from './celebrate.js';
 
 export const starRow = (n, max = 3) =>
   el('span', { class: 'stars', 'aria-label': `${n} van de ${max} sterren` }, [
@@ -119,9 +120,11 @@ function miniTile(mini, lessonNum, open, played, nav, say) {
 //   onSolved(index, stars, screen)  opdracht gehaald; vul de knoppen met
 //               screen.setActions([...]) (bijv. "Verder")
 //   isDone(i)   (optioneel) was opdracht i al eerder gehaald? (voor de stipjes)
+//   loot        (optioneel) buitbakje naast het bord: daar vliegen de
+//               geslagen zwarte stukken heen (alleen zinvol na les "Slaan")
 // ---------------------------------------------------------------------------
 
-export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ—ºï¸', onBack, onSolved, isDone = () => false }) {
+export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ—ºï¸', onBack, onSolved, isDone = () => false, loot = false }) {
   const backBtn = el('button', { class: 'icon-btn', type: 'button', 'aria-label': backLabel, onclick: () => onBack() }, [backIcon]);
   const hintBtn = el('button', { class: 'icon-btn hint-btn', type: 'button', 'aria-label': 'Hint' }, ['ðŸ’¡']);
   const againBtn = el('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Opdracht opnieuw' }, ['â†º']);
@@ -129,16 +132,25 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
   const bar = el('header', { class: 'bar' }, [backBtn, dots, el('div', { class: 'bar-right' }, [hintBtn, againBtn])]);
   const { box: dammie, say } = dammieBubble('');
   const actions = el('div', { class: 'actions' });
-  const side = el('div', { class: 'side' }, [bar, dammie, actions]);
+  const tray = loot ? createLootTray([{ holds: 'b', owner: 'w', label: FEAST_TEXT.lootMine }]) : null;
+  const side = el('div', { class: 'side' }, [bar, dammie, tray?.element, actions]);
   const boardWrap = el('div', { class: 'board-wrap' });
-  app.replaceChildren(el('main', { class: 'screen game lesson' }, [side, boardWrap]));
+  app.replaceChildren(el('main', { class: `screen game lesson${tray ? ' has-loot' : ''}` }, [side, boardWrap]));
 
   let state = null;
   let busy = false;
   let index = 0;
+  let lastSquare = null; // waar de laatste zet of tik van het kind eindigde (feestje)
+
+  // Bord en buitbakje samen bijwerken.
+  function show(game, pop = true) {
+    view.setGame(game);
+    tray?.update(state.start.board, game.board, { pop });
+  }
 
   const view = createBoardView(boardWrap, {
     onMove: handleMove,
+    lootTarget: tray ? (color, extra) => tray.target(color, extra) : null,
     onFeedback: (result, g) => {
       const t = feedbackText(result, g, { showMust: state.ex.showMust !== false });
       if (t) say(t);
@@ -151,7 +163,8 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
         const now = i === index;
         const done = (now && state?.done) || (!now && (i < index || isDone(i)));
         const cls = done ? 'done' : now ? 'current' : '';
-        return el('span', { class: `dot ${cls}${ex.boss ? ' boss' : ''}`, text: ex.boss ? 'ðŸ‘‘' : '' });
+        // Gehaald = een gouden bolletje met een ster erin (daar vliegen de sterren heen).
+        return el('span', { class: `dot ${cls}${ex.boss ? ' boss' : ''}`, 'data-i': i, text: ex.boss ? 'ðŸ‘‘' : done ? 'â˜…' : '' });
       }),
     );
   }
@@ -173,9 +186,10 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
     index = i;
     const ex = exercises[i];
     state = startExercise(ex, i);
+    lastSquare = null;
     actions.replaceChildren();
     view.setInteractive(true);
-    view.setGame(state.game);
+    show(state.game, false);
     view.setShowMustCapture(ex.showMust !== false);
     view.setPickHandler(ex.goal.type === 'pick' ? handlePick : null);
     renderDots();
@@ -213,7 +227,7 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
     await wait(900);
     await view.animateMove(move);
     await wait(900);
-    view.setGame(state.game);
+    show(state.game, false);
     busy = false;
     view.setInteractive(true);
     say(`Nu jij! ${ex.text}`);
@@ -224,7 +238,13 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
     if (busy) return;
     busy = true;
     decorate();
+    lastSquare = move.to;
+    const before = state.game;
     await view.animateMove(move);
+    if (move.captures.length) {
+      tray?.update(state.start.board, play(before, move).board);
+      cheer(dammie, 'cheer', 700);
+    }
     view.setInteractive(false); // pas weer aan als de volgende stand klaarstaat
     const out = onMove(state, move);
     state = out.state;
@@ -233,7 +253,7 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
     if (reply) {
       // Zwart zet terug (of laat zien wat er misgaat), met een sprongetje.
       // Het bord blijft uit tot de nieuwe stand klaarstaat.
-      view.setGame(between);
+      show(between);
       await wait(600);
       await view.animateMove(reply);
       await wait(type === 'retry' ? 1800 : 400);
@@ -241,7 +261,7 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
     } else if (type === 'retry' || type === 'reset') {
       await wait(type === 'reset' ? 1600 : 1200);
     }
-    view.setGame(state.game);
+    show(state.game);
     busy = false;
     if (type !== 'done') view.setInteractive(true);
     if (type === 'done') solved();
@@ -252,6 +272,7 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
     if (busy || state.done) return;
     const out = onPick(state, tapInfo);
     state = out.state;
+    if (tapInfo.sq) lastSquare = tapInfo.sq;
     say(out.outcome.message);
     if (out.outcome.type === 'wrong') view.flash(tapInfo.row, tapInfo.col);
     decorate();
@@ -268,13 +289,20 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
     },
   };
 
+  // Opdracht goed: sterretjes uit het veld, de verdiende sterren vliegen naar
+  // het bolletje bovenaan en Dammie springt op (celebrate.js).
   function solved() {
     playSound('success');
     view.setInteractive(false);
     view.setPickHandler(null);
     renderDots();
     decorate();
-    onSolved(index, stars(state), screen);
+    const got = stars(state);
+    if (lastSquare) view.burstAt(lastSquare, 'stars');
+    cheer(dammie, 'cheer', 1100);
+    const from = (lastSquare && view.squareCenter(lastSquare)) || centerOf(view.element);
+    flyStars(from, dots.querySelector(`[data-i="${index}"]`), got);
+    onSolved(index, got, screen);
   }
 
   hintBtn.addEventListener('click', () => {
@@ -290,12 +318,17 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
     if (busy || state.done) return;
     // Opnieuw beginnen, maar gebruikte hints blijven meetellen.
     state = { ...state, game: state.start, moveCount: 0, picked: [] };
-    view.setGame(state.game);
+    show(state.game, false);
     say(state.ex.text);
     decorate();
   });
 
   return screen;
+}
+
+function centerOf(element) {
+  const r = element.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
 
 export const bigButton = (label, onclick) => el('button', { class: 'big-btn', type: 'button', onclick }, [label]);
@@ -304,22 +337,29 @@ export const bigButton = (label, onclick) => el('button', { class: 'big-btn', ty
 // `extra` = nog iets onder de tekst (nieuwe badge, invulvakje, ...).
 // Dammie zegt het kaartje hardop (na wat hij nog aan het zeggen was).
 // `spoken: false` voor kaartjes die voor ouders zijn.
-export function showDialog({ title, text = null, label, starsCount = null, extra = null, buttons, spoken = true }) {
+// `feast: true` = feestkaartje (les uit): de sterren komen Ã©Ã©n voor Ã©Ã©n
+// binnen, er valt confetti en Dammie danst.
+export function showDialog({ title, text = null, label, starsCount = null, extra = null, buttons, spoken = true, feast = false }) {
   document.querySelector('.result')?.remove();
   const sayText = [sentence(title), sentence(text), extra?.dataset?.say].filter(Boolean).join(' ');
   if (spoken) speak(sayText, { queue: true });
   if (extra?.dataset?.sound) playSound(extra.dataset.sound);
-  const dialog = el('div', { class: 'result', role: 'dialog', 'aria-modal': 'true', 'aria-label': label || title }, [
+  const row = starsCount != null ? starRow(starsCount) : null;
+  const dialog = el('div', { class: `result${feast ? ' feast' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': label || title }, [
     el('div', { class: 'result-card' }, [
-      dammieFace(() => (spoken ? sayText : ''), 'big'),
+      dammieFace(() => (spoken ? sayText : ''), `big${feast ? ' dance' : ''}`),
       el('h2', { text: title }),
       text ? el('p', { text }) : null,
-      starsCount != null ? el('div', { class: 'big-stars' }, [starRow(starsCount)]) : null,
+      row ? el('div', { class: 'big-stars' }, [row]) : null,
       extra,
       el('div', { class: 'result-buttons' }, buttons),
     ]),
   ]);
   document.body.append(dialog);
+  if (feast) {
+    confetti();
+    if (row) starsOneByOne(row, starsCount);
+  }
   return dialog;
 }
 
@@ -328,6 +368,9 @@ export const closeDialog = () => document.querySelector('.result')?.remove();
 // ---------------------------------------------------------------------------
 // Lesscherm
 // ---------------------------------------------------------------------------
+
+// Het buitbakje staat er vanaf de les "Slaan" (daarvoor wordt er niet geslagen).
+const LOOT_FROM = LESSONS.findIndex((l) => l.id === 'slaan');
 
 export function showLesson(app, nav, lessonIndex) {
   const lesson = LESSONS[lessonIndex];
@@ -352,6 +395,7 @@ export function showLesson(app, nav, lessonIndex) {
       label: `Les klaar: ${title}`,
       text: `Les ${lessonIndex + 1}, ${lesson.title}, is klaar.`,
       starsCount: got,
+      feast: true,
       extra: badgeNote(newBadges(before, after)),
       buttons: [
         next ? bigButton('â–¶ Volgende les', again(lessonIndex + 1)) : null,
@@ -363,6 +407,7 @@ export function showLesson(app, nav, lessonIndex) {
 
   const screen = createExerciseScreen(app, {
     exercises: lesson.exercises,
+    loot: lessonIndex >= LOOT_FROM,
     backLabel: 'Naar de lessenkaart',
     onBack: toMap,
     onSolved(i, got, scr) {

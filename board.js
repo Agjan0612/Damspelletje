@@ -8,20 +8,21 @@
 import { getGeometry, legalMoves, colorOf, isKing } from './rules.js';
 import { tap, emptySelection, highlights } from './input.js';
 import { playSound } from './speech.js';
+import { reducedMotion, burst, flyToTray, FLY_GAP_MS } from './celebrate.js';
 
 const STEP_MS = 260;      // tijd per sprong bij een slag
 const FADE_MS = 280;      // geslagen stukken verdwijnen
+const CROWN_MS = 750;     // kroontje valt op de nieuwe dam
 const DRAG_START_PX = 8;  // zoveel moet je schuiven voordat het "slepen" is
 
 const CROWN_SVG =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>';
 
-const reducedMotion = () =>
-  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function createBoardView(container, { onMove = () => {}, onFeedback = () => {} } = {}) {
+// `lootTarget(color, extra)` (optioneel): waar een geslagen stuk van die kleur
+// heen vliegt (het buitbakje, zie celebrate.js). Zonder bakje vervaagt het.
+export function createBoardView(container, { onMove = () => {}, onFeedback = () => {}, lootTarget = null } = {}) {
   const el = document.createElement('div');
   el.className = 'board';
   el.setAttribute('role', 'grid');
@@ -302,17 +303,47 @@ export function createBoardView(container, { onMove = () => {}, onFeedback = () 
       placePiece(p, move.to);
       playSound('hop');
     }
-    if (move.promotes) {
-      p.classList.add('king');
-      playSound('king');
-    }
     if (move.captures.length > 0) {
       playSound('capture');
-      for (const sq of move.captures) pieceEls[sq]?.classList.add('captured');
-      if (!reducedMotion()) await wait(FADE_MS);
+      // Elk geslagen stuk wipt van het bord en vliegt naar het buitbakje:
+      // plop, plop, plop. Zonder bakje (of met minder beweging) vervaagt het.
+      const flights = move.captures.map((sq, i) => {
+        const el2 = pieceEls[sq];
+        const target = lootTarget && !reducedMotion() ? lootTarget(colorOf(game.board[sq]), i) : null;
+        el2?.classList.add('captured');
+        return target ? flyToTray(el2, target, i * FLY_GAP_MS) : null;
+      });
+      if (flights.some(Boolean)) await Promise.all(flights);
+      else if (!reducedMotion()) await wait(FADE_MS);
+    }
+    if (move.promotes) {
+      // Dam! De schijf gloeit en er valt een kroontje op, met glitters.
+      p.classList.add('king');
+      playSound('king');
+      if (!reducedMotion()) {
+        p.classList.add('crowning');
+        burstAt(move.to, 'gold');
+        await wait(CROWN_MS);
+        p.classList.remove('crowning');
+      }
     }
     p.classList.remove('moving');
     busy = false;
+  }
+
+  // Sterretjes of glitters uit het midden van een veld.
+  function burstAt(sq, kind = 'stars') {
+    if (!sq || !size) return;
+    const { row, col } = getGeometry(size).coords[sq];
+    burst(piecesLayer, ((col + 0.5) * 100) / size, ((row + 0.5) * 100) / size, { kind, count: kind === 'gold' ? 12 : 10 });
+  }
+
+  // Midden van een veld op het scherm (voor sterren die wegvliegen).
+  function squareCenter(sq) {
+    const s = squareEls[sq];
+    if (!s) return null;
+    const r = s.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }
 
   // --- buitenkant ----------------------------------------------------------
@@ -363,5 +394,7 @@ export function createBoardView(container, { onMove = () => {}, onFeedback = () 
       if (game) renderHighlights();
     },
     flash,
+    burstAt,
+    squareCenter,
   };
 }
