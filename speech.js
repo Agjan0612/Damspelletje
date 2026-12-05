@@ -171,13 +171,39 @@ export function speak(text, { force = false, queue = false, always = false, voic
   const now = Date.now();
   if (!force && isRepeat(clean, recent, now)) return false;
   const pref = tryVoice === undefined ? loadSettings().voice : tryVoice;
-  const ctx = audioContext();
-  const files = wantsDammieVoice(pref) && ctx ? clipsFor(clean, voiceManifest()) : null;
-  const device = files ? null : deviceItem(clean, pref);
-  if (!files && !device) return false; // geen stem: alleen tekst
+  const ctx = wantsDammieVoice(pref) ? audioContext() : null;
+  const device = deviceItem(clean, pref === '' ? DEVICE_VOICE : pref);
+  let start;
+  if (ctx && voiceManifest()) {
+    const files = clipsFor(clean, voiceManifest());
+    start = files ? (done) => clipItem(ctx, files, clean, pref, done) : device;
+  } else if (ctx && loadVoiceManifest()) {
+    // De lijst met zinnen wordt nog geladen (net na het openen): even wachten.
+    start = (done) => afterManifest(ctx, clean, pref, device, done);
+  } else {
+    start = device;
+  }
+  if (!start) return false; // geen stem: alleen tekst
   recent = [...recent.filter((r) => r.text !== clean && now - r.at < REPEAT_MS), { text: clean, at: now }];
-  enqueue({ start: files ? (done) => clipItem(ctx, files, clean, pref, done) : device, onend }, queue);
+  enqueue({ start, onend }, queue);
   return true;
+}
+
+function afterManifest(ctx, clean, pref, device, done) {
+  let stopped = false;
+  let stop = null;
+  loadVoiceManifest().then(() => {
+    if (stopped) return;
+    const files = clipsFor(clean, voiceManifest());
+    if (files) stop = clipItem(ctx, files, clean, pref, done);
+    else if (device) stop = device(done);
+    else done();
+  });
+  return () => {
+    stopped = true;
+    if (stop) stop();
+    else done();
+  };
 }
 
 // ---------------------------------------------------------------------------

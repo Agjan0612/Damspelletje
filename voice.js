@@ -28,7 +28,7 @@ export const DAMMIE_VOICE_NAME = 'Dammie'; // in de keuzelijst voor ouders
 // Waarde van settings.voice voor "de beste stem van het apparaat".
 export const DEVICE_VOICE = 'device';
 // Stilte tussen twee zinnen (s).
-export const CLIP_GAP = 0.22;
+export const CLIP_GAP = 0.45;
 
 // Sleutel van één (opgeschoonde) zin: kleine letters, één spatie.
 export function voiceKey(sentence) {
@@ -72,8 +72,10 @@ export function setVoiceManifest(m) {
   loading = null;
 }
 
+// Geeft een belofte zolang de lijst geladen wordt, anders null.
 export function loadVoiceManifest() {
-  if (manifest || loading || typeof globalThis.fetch !== 'function' || !globalThis.document) return loading;
+  if (manifest) return null;
+  if (loading || typeof globalThis.fetch !== 'function' || !globalThis.document) return loading;
   loading = globalThis
     .fetch(DAMMIE_VOICE_DIR + 'index.json')
     .then((r) => (r.ok ? r.json() : null))
@@ -81,6 +83,7 @@ export function loadVoiceManifest() {
       if (m && typeof m.clips === 'object') manifest = m;
       return manifest;
     })
-    .catch(() => null);
+    .catch(() => null)
+    .finally(() => (loading = null));
   return loading;
 }

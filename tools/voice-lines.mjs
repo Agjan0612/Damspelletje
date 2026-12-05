@@ -146,6 +146,9 @@ export function collectLines() {
   LESSONS.forEach((l, i) => add(`Les ${i + 1}, ${l.title}, is klaar.`));
   for (const who of [...levelNames, 'Wit', 'Zwart']) for (let n = 2; n <= 8; n++) add(`${who} sloeg ${n} stukken in één keer.`);
   for (let n = 2; n <= 8; n++) add(`Wauw, ${n} stukken in één keer!`);
+  // ui.js: "<tekst> 🙂 Speels denkt na…" (een sjabloon in een sjabloon, dat
+  // leest de zoeker hieronder niet goed).
+  for (const who of levelNames) add(`${who} denkt na.`);
   for (const t of THEMES) add(`Dit thema gaat open na les ${lessonNo(t.unlock)}: ${LESSONS[lessonNo(t.unlock) - 1].title}.`);
   // 2. De teksten in de code.
   for (const file of SOURCES) {
