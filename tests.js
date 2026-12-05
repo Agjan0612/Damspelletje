@@ -78,7 +78,7 @@ import {
 import { chooseMove, giveaway, moveCost, adaptLevel, clampLevel, LEVELS } from './ai.js';
 import { LESSONS } from './lessons.js';
 import { lootCounts, FEAST_TEXT } from './celebrate.js';
-import { MOODS, REACTIONS, moodFor, splitBalloons, sentences, nowYou, BALLOON_MAX, DAMMIE_SVG } from './dammie.js';
+import { MOODS, REACTIONS, moodFor, splitBalloons, sentences, nowYou, BALLOON_MAX, DAMMIE_SVG, nodDue, NOD_EVERY, NOD_GAP_MS } from './dammie.js';
 import { MINI_GAMES } from './minigames.js';
 import {
   startExercise,
@@ -2386,6 +2386,26 @@ test('Dammie', 'Dammie reageert op het spel met het goede gezichtje', () => {
   assertEqual(moodFor('iets-raars'), null);
   // Nooit boos of verdrietig: "Bijna!" en verliezen geven een troostend gezicht.
   assert(!MOODS.some((m) => /angry|sad|boos/.test(m)));
+});
+
+test('Dammie', 'Dammie knikt niet bij elke zet: hooguit eens per 4 zetten en 10 s', () => {
+  // Kinderen vonden het knikje bij elke zet onrustig.
+  assert(NOD_EVERY >= 3 && NOD_GAP_MS >= 8000);
+  // Een partij met elke 2 s een gewone zet, 60 zetten lang.
+  const memo = {};
+  const nods = [];
+  for (let i = 0; i < 60; i++) if (nodDue(memo, i * 2000)) nods.push(i);
+  assertEqual(nods[0], 0, 'bij de eerste zet knikt hij wel (hij kijkt mee)');
+  for (let k = 1; k < nods.length; k++) {
+    assert(nods[k] - nods[k - 1] >= NOD_EVERY, 'niet vaker dan eens per 4 zetten');
+    assert((nods[k] - nods[k - 1]) * 2000 >= NOD_GAP_MS, 'niet binnen 10 s');
+  }
+  assert(nods.length >= 5 && nods.length <= 12, `af en toe wel (${nods.length}x)`);
+  // Langzaam spelen (elke 20 s): dan knikt hij eens per 4 zetten.
+  const slow = {};
+  const slowNods = [];
+  for (let i = 0; i < 12; i++) if (nodDue(slow, i * 20000)) slowNods.push(i);
+  assertEqual(slowNods.join(','), '0,4,8');
 });
 
 test('Dammie', 'Lange teksten worden twee korte ballonnen: eerst de uitleg, dan de opdracht', () => {

@@ -162,10 +162,31 @@ export function react(target, event) {
   if (r) setMood(target, r.mood, r.ms);
 }
 
-// Een klein knikje (bij een gewone zet).
+// Een klein knikje (bij een gewone zet), maar niet bij elke zet: dat
+// maakte Dammie onrustig (de kinderen merkten het). Hij knikt bij de
+// eerste gewone zet, en daarna hooguit eens per NOD_EVERY gewone zetten
+// en nooit binnen NOD_GAP_MS na het vorige knikje.
+export const NOD_EVERY = 4;
+export const NOD_GAP_MS = 10000;
+
+// Telt een gewone zet in memo ({ moves, last }) en zegt of Dammie nu knikt.
+export function nodDue(memo, now = Date.now()) {
+  memo.moves = (memo.moves || 0) + 1;
+  if (memo.last == null || (memo.moves >= NOD_EVERY && now - memo.last >= NOD_GAP_MS)) {
+    memo.moves = 0;
+    memo.last = now;
+    return true;
+  }
+  return false;
+}
+
+const nodMemo = new WeakMap(); // per Dammie op het scherm
+
 export function nod(target) {
   const face = target?.classList?.contains('dammie-face') ? target : target?.querySelector?.('.dammie-face');
   if (!face || reduced()) return;
+  if (!nodMemo.has(face)) nodMemo.set(face, {});
+  if (!nodDue(nodMemo.get(face))) return;
   face.classList.remove('nod');
   void face.offsetWidth;
   face.classList.add('nod');

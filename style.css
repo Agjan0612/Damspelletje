@@ -192,11 +192,10 @@ body { background: radial-gradient(ellipse at 50% 30%, var(--bg-glow) 0%, var(--
 .dammie-face[data-mood="think"] .dammie-svg { transform: rotate(-6deg); transition: transform .3s; }
 
 /* Een klein knikje bij een gewone zet. */
-.dammie-face.nod .dammie-svg { animation: nod .5s ease-in-out; }
+.dammie-face.nod .dammie-svg { animation: nod .6s ease-in-out; }
 @keyframes nod {
   0%, 100% { transform: none; }
-  35% { transform: translateY(4px) rotate(2deg) scale(1, .97); }
-  70% { transform: translateY(-1px); }
+  40% { transform: translateY(2px) rotate(1deg); }
 }
 
 /* Twee ballonnen na elkaar: de tweede komt zacht binnen. */
