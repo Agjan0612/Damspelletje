@@ -73,12 +73,12 @@ Arnout is geen programmeur: leg keuzes kort en in gewone taal uit (Nederlands).
 
 ## Stand van zaken (bijwerken aan het eind van elke sessie)
 
-Laatst bijgewerkt: 5 december 2026, na "Leuker, stap 1: Feest bij elk
-succes" (branch `claude/feest-bij-succes`, pull request naar `main`). Het
-plan `docs/plan-leuker.md` is goedgekeurd door Arnout.
+Laatst bijgewerkt: 5 december 2026, na pull request #10 ("Leuker, stap 1:
+Feest bij elk succes"). Die is samengevoegd in `main`. Het plan
+`docs/plan-leuker.md` is goedgekeurd door Arnout.
 
 ### Wat er klaar is
-- Fase 0–7 en de tussenstap "lievere stem", allemaal samengevoegd in `main`. Zie README voor de tabel.
+- Fase 0–7, de tussenstap "lievere stem" en leuker stap 1, allemaal samengevoegd in `main`. Zie README voor de tabel.
   - Regels (`rules.js`) met tests, speelbord voor 2 spelers, 2,5D-look.
   - 20 lessen met lessenkaart, hints (3 stappen) en sterren.
   - 54 puzzels in 9 thema's.
@@ -93,9 +93,11 @@ plan `docs/plan-leuker.md` is goedgekeurd door Arnout.
     ook de echte worker.
 - Online via GitHub Pages: https://agjan0612.github.io/Damspelletje/
   (Pages publiceert vanaf `main`, een paar minuten na het samenvoegen).
-- Arnout test "Feest bij elk succes" nog op de iPad met de kinderen (zie
-  de pull request, "Testen op de iPad"). Komen daar punten uit, los die
-  dan eerst op, vóór stap 2.
+- Arnout heeft het feest gezien in video's van een echte speelsessie en
+  vond het "helemaal goed". Hij test het nog op de iPad met de kinderen
+  (zie pull request #10, "Testen op de iPad"). Vraag aan het begin van
+  stap 2 wat de kinderen ervan vonden (te druk? leuk?); komen daar punten
+  uit, los die dan eerst op.
 
 ### Hoe de lessen en puzzels werken (voor wie verder bouwt)
 - **Les 1–8:** 6x6, één regel per les. **Les 9–20:** 8x8.
@@ -342,6 +344,14 @@ plan `docs/plan-leuker.md` is goedgekeurd door Arnout.
   schijven op een nieuw bord goed opvallen.
 - **Startscherm:** `showStart` stuurt een kind zonder dier eerst naar
   "dier kiezen". Zo kan het startscherm nooit zonder kind verschijnen.
+- **Laten zien dat het werkt:** Arnout wil bewegende beelden. Speel de app
+  met Playwright (zetten kiezen met `rules.js` in de pagina: lees de stand
+  uit de `.piece`-elementen, `--r`/`--c`), neem op met
+  `browser.newContext({ recordVideo: { dir, size } })`, zet om naar mp4
+  (`ffmpeg -c:v libx264 -pix_fmt yuv420p`) en knip korte GIF's van de
+  hoogtepunten (palettegen). Opnames hebben geen geluid; zeg dat erbij.
+  Animaties testen: screenshots op vaste momenten na een klik, of een
+  "contact sheet" uit de video (`ffmpeg -vf fps=3,tile=4x3`).
 
 ### Werkwijze met git
 - `main` is de echte versie. Werk in een eigen branch.
