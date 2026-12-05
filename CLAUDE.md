@@ -21,6 +21,7 @@ Arnout is geen programmeur: leg keuzes kort en in gewone taal uit (Nederlands).
     Prijzenkast en badgemelding · `profiles-ui.js` "Wie speelt er?", dier
     kiezen en de hoek voor ouders · `speech.js` spraak en geluidjes
     · `celebrate.js` feest bij succes (buitbakje, sterretjes, confetti)
+    · `dammie.js` Dammie leeft (gezichtjes, knipperen, knikje, ballonnen)
   - `style.css` · `tests.js` + `tests.html` (tests)
   - Later: `manifest.json`, `sw.js`.
 - Code in het Engels, commentaar en teksten voor het kind in het Nederlands.
@@ -73,12 +74,14 @@ Arnout is geen programmeur: leg keuzes kort en in gewone taal uit (Nederlands).
 
 ## Stand van zaken (bijwerken aan het eind van elke sessie)
 
-Laatst bijgewerkt: 5 december 2026, na pull request #10 ("Leuker, stap 1:
-Feest bij elk succes"). Die is samengevoegd in `main`. Het plan
-`docs/plan-leuker.md` is goedgekeurd door Arnout.
+Laatst bijgewerkt: 5 december 2026, na "Leuker, stap 2: Dammie leeft"
+(branch `claude/dammie-leeft`, pull request naar `main`). Het plan
+`docs/plan-leuker.md` is goedgekeurd door Arnout. De kinderen vonden het
+feest van stap 1 "leuk"; daar hoefde niets aan te veranderen.
 
 ### Wat er klaar is
-- Fase 0–7, de tussenstap "lievere stem" en leuker stap 1, allemaal samengevoegd in `main`. Zie README voor de tabel.
+- Fase 0–7, de tussenstap "lievere stem" en leuker stap 1 zijn samengevoegd
+  in `main`; leuker stap 2 staat in een pull request. Zie README voor de tabel.
   - Regels (`rules.js`) met tests, speelbord voor 2 spelers, 2,5D-look.
   - 20 lessen met lessenkaart, hints (3 stappen) en sterren.
   - 54 puzzels in 9 thema's.
@@ -89,7 +92,8 @@ Feest bij elk succes"). Die is samengevoegd in `main`. Het plan
   - Lievere stem: vrouwenstem eerst, geen robotstemmen, per kind een stem
     te kiezen in de hoek voor ouders.
   - Leuker, stap 1 "Feest bij elk succes" (zie hieronder).
-  - 185 tests in Node, allemaal groen. `tests.html` test in de browser
+  - Leuker, stap 2 "Dammie leeft" (zie hieronder).
+  - 189 tests in Node, allemaal groen. `tests.html` test in de browser
     ook de echte worker.
 - Online via GitHub Pages: https://agjan0612.github.io/Damspelletje/
   (Pages publiceert vanaf `main`, een paar minuten na het samenvoegen).
@@ -268,6 +272,42 @@ Feest bij elk succes"). Die is samengevoegd in `main`. Het plan
   niets opjagends in staat (geen "snel", "tijd", "kom terug", "fout").
 - Alles wat het feest neerzet, ruimt zichzelf binnen een paar seconden op.
 
+### Hoe Dammie leeft (leuker, stap 2)
+- **Eén plek:** `dammie.js`. Raakt bij het laden het scherm niet aan (de
+  tests in Node gebruiken het). `shared.js` (`dammieFace`, `dammieBubble`)
+  gebruikt het.
+- **Gezichtjes (`MOODS`):** happy, cheer, surprised, think, wink, proud,
+  comfort. Eén tekening (`DAMMIE_SVG`) met per gezichtje een groep
+  `mood-…`; CSS toont alleen die van `data-mood` op `.dammie-face`. Trots =
+  kroontje erboven (`.dammie-crown`), nadenken = drie puntjes
+  (`.dammie-dots`). Nooit boos of verdrietig.
+- **Reageren (`REACTIONS`, `moodFor`):** gebeurtenis → gezichtje en duur.
+  `ms: 0` = blijft tot iets anders (nadenken, "Oei!", uitslag). Anders na
+  1–3 s weer blij. `dammieBubble` geeft `react(gebeurtenis)`,
+  `mood(naam)` en `nod()` terug.
+  - Spel (ui.js): slaan = juichen, dam = trots, gewone zet = knikje,
+    computer denkt = nadenken, computer slaat (of haalt dam) = verbaasd,
+    "Oei! Nu kan …" = verbaasd, winst = juichen, verlies = troostend.
+    Na een slag/dam wacht de computer 0,9 s, zodat je het juichen ziet.
+  - Opdrachten (lessons-ui.js): hint = knipoog, "Bijna!" = troostend,
+    goed = juichen, feestkaartje = trots.
+- **Knipperen (`startBlinking`):** één lus voor alle Dammies, om de 2,5–6 s,
+  alleen bij blij, verbaasd en nadenken. Niet bij "minder beweging".
+- **Korte ballonnen (`splitBalloons`, `BALLOON_MAX` = 90 tekens):** een
+  lange tekst wordt twee ballonnen: eerst de uitleg, dan de opdracht (die
+  blijft staan). De volgende ballon komt als de stem klaar is (`speak(...,
+  { onend })`) of na een leestijd (`readMs`). `say()` geeft een belofte die
+  klaar is als alles gezegd is; het voordoen in een les wacht daarop. Na het
+  voordoen: `nowYou(tekst)` = "Nu jij!" + alleen de opdracht. Tik op Dammie
+  = de hele tekst. Een test controleert dat ELKE vaste tekst in hooguit
+  twee ballonnen van ≤ 90 tekens past: nieuwe lesteksten dus kort houden.
+  Ingekort in stap 2: lesteksten "damslaan" en "remise" (eindopdracht).
+- **Minder praten:** tegen de computer staat "Jij bent aan zet." en
+  "… denkt na" alleen in de ballon (`say(t, { silent: true })`), behalve
+  bij de eerste zet of als er ook iets anders te zeggen is.
+- **"tok":** geluid `tok` als een gewone zet landt (board.js), ook bij de
+  computer. Bij een slag of dam blijven de bestaande geluiden.
+
 ### Wat de tests bewaken (zie `tests.js`)
 - Bij elke opdracht en puzzel:
   - de stand is geldig en de opdracht is met de hints op te lossen;
@@ -301,6 +341,9 @@ Feest bij elk succes"). Die is samengevoegd in `main`. Het plan
   niet herhalen, geluidjes kort en zacht, spraak en geluid per kind.
 - Feest: buitbakje telt goed (meerslag, terugzetten, dam is geen buit),
   feestteksten goed uit te spreken en niet opjagend, sterren-geluidjes.
+- Dammie: 7 gezichtjes in de tekening (met ogen om te knipperen),
+  elke gebeurtenis het goede gezichtje, ballonnen splitsen zonder dat er
+  tekst wegvalt, elke vaste tekst in hooguit 2 ballonnen van ≤ 90 tekens.
 
 ### Geleerde lessen bij het bouwen
 - **Nieuwe standen:** laat een zoekhulpje (los script in de scratchpad, niet
@@ -366,19 +409,18 @@ Feest bij elk succes"). Die is samengevoegd in `main`. Het plan
 ### Startlijstje voor een nieuwe sessie
 1. Lees deze CLAUDE.md, de README en de delen van `docs/briefing.md` die bij
    de volgende stap horen.
-2. Draai `npm test`: er moeten 185 tests groen zijn.
+2. Draai `npm test`: er moeten 189 tests groen zijn.
 3. Maak een eigen branch vanaf de nieuwste `main`.
 4. Leg eerst een kort plan voor (in gewone taal, met een advies bij keuzes)
    en wacht op akkoord.
 
-### Afgesproken volgende stap: leuker, stap 2 "Dammie leeft"
-- **Bron:** `docs/plan-leuker.md`, stap 2 (en de volgorde in §4).
-- **Inhoud:** Dammie groter met gezichtjes (blij, juichen, verbaasd,
-  nadenken, knipoog, trots, troostend), knipperen; reageert op het spel;
-  kortere zinnen (lange opdrachten in twee ballonnen); een gewone zet
-  krijgt soms een "tok" en een knikje.
-- Daarna volgens het plan: stem (stap 5, voorbeeldzinnen), mijn eigen
-  dammetje (stap 3), avonturenpad (stap 4), en pas dan fase 8 (PWA).
+### Afgesproken volgende stap: leuker, stap 5 "stem"
+- **Eerst:** vraag Arnout wat de kinderen van de levende Dammie vonden
+  (gezichtjes, knikje, "tok", minder praten). Komen daar punten uit, los
+  die dan eerst op.
+- **Bron:** `docs/plan-leuker.md`, stap 5 (en de volgorde in §4).
+- Daarna volgens het plan: mijn eigen dammetje (stap 3), avonturenpad
+  (stap 4), en pas dan fase 8 (PWA).
 - Eerst steeds een plan voorleggen.
 
 ### Later: fase 8, PWA

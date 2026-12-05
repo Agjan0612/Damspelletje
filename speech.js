@@ -152,7 +152,8 @@ export function canSpeak() {
 //   queue   na de vorige zin, in plaats van die te onderbreken (kaartjes)
 //   always  ook als spraak voor dit kind uit staat ("Probeer de stem")
 //   voice   deze stem (voiceId) in plaats van die van het kind (proberen)
-export function speak(text, { force = false, queue = false, always = false, voice: tryVoice } = {}) {
+//   onend   wordt aangeroepen als de zin klaar is (of afgebroken)
+export function speak(text, { force = false, queue = false, always = false, voice: tryVoice, onend } = {}) {
   const s = synth();
   if (!s || typeof globalThis.SpeechSynthesisUtterance !== 'function') return false;
   if (!always && !loadSettings().speech) return false;
@@ -169,8 +170,12 @@ export function speak(text, { force = false, queue = false, always = false, voic
   u.rate = SPEECH_RATE;
   u.pitch = SPEECH_PITCH;
   u.onstart = () => setTalking(true);
-  u.onend = () => setTalking(false);
-  u.onerror = () => setTalking(false);
+  const done = () => {
+    setTalking(false);
+    onend?.();
+  };
+  u.onend = done;
+  u.onerror = done;
   try {
     if (!queue) s.cancel(); // iets nieuws gaat voor
     s.speak(u);
@@ -201,6 +206,11 @@ function setTalking(on) {
 // ---------------------------------------------------------------------------
 
 export const SOUNDS = {
+  // Gewone zet: het stuk komt met een zacht houten "tok" neer.
+  tok: [
+    { at: 0, dur: 0.07, freq: 210, to: 140, type: 'triangle', gain: 0.2 },
+    { at: 0, dur: 0.03, freq: 880, to: 660, type: 'sine', gain: 0.04 },
+  ],
   // Sprongetje van een schijf: een zacht houten tikje.
   hop: [{ at: 0, dur: 0.07, freq: 520, to: 380, type: 'triangle', gain: 0.12 }],
   // Slaan: een plopje als het stuk van het bord wipt ...

@@ -21,6 +21,7 @@ import {
 } from './lesson-engine.js';
 import { loadProgress, saveLessonStars } from './storage.js';
 import { el, dammieBubble, dammieFace, sentence, wait, feedbackText } from './shared.js';
+import { nowYou } from './dammie.js';
 import { speak, playSound } from './speech.js';
 import { newBadges } from './badges.js';
 import { badgeNote } from './rewards-ui.js';
@@ -130,7 +131,7 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
   const againBtn = el('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Opdracht opnieuw' }, ['â†º']);
   const dots = el('div', { class: 'progress', 'aria-label': 'Voortgang' });
   const bar = el('header', { class: 'bar' }, [backBtn, dots, el('div', { class: 'bar-right' }, [hintBtn, againBtn])]);
-  const { box: dammie, say } = dammieBubble('');
+  const { box: dammie, say, react, mood, nod } = dammieBubble('');
   const actions = el('div', { class: 'actions' });
   const tray = loot ? createLootTray([{ holds: 'b', owner: 'w', label: FEAST_TEXT.lootMine }]) : null;
   const side = el('div', { class: 'side' }, [bar, dammie, tray?.element, actions]);
@@ -187,16 +188,17 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
     const ex = exercises[i];
     state = startExercise(ex, i);
     lastSquare = null;
+    mood('happy');
     actions.replaceChildren();
     view.setInteractive(true);
     show(state.game, false);
     view.setShowMustCapture(ex.showMust !== false);
     view.setPickHandler(ex.goal.type === 'pick' ? handlePick : null);
     renderDots();
-    say(ex.text);
+    const told = say(ex.text);
     decorate();
     if (ex.goal.type === 'choice') showChoices(ex);
-    if (ex.demo) await playDemo(ex);
+    if (ex.demo) await playDemo(ex, told);
   }
 
   // Keuzevraag (bijv. "Is het remise?"): grote knoppen, het bord kijkt alleen.
@@ -213,24 +215,29 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
     const out = onChoice(state, value);
     state = out.state;
     say(out.outcome.message);
+    if (out.outcome.type === 'wrong' || out.outcome.type === 'retry') react('almost');
     decorate();
     if (out.outcome.type === 'done') solved();
   }
 
   // Dammie doet de zet eerst even voor, daarna staat alles weer klaar.
-  async function playDemo(ex) {
+  // Eerst laat Dammie zijn uitleg uitpraten (`told`).
+  async function playDemo(ex, told) {
     const move = legalMoves(state.game).find((m) => moveToString(m) === ex.demo);
     if (!move) return;
     busy = true;
     view.setInteractive(false);
     decorate();
-    await wait(900);
+    const my = state;
+    await told;
+    if (state !== my) return;
+    await wait(600);
     await view.animateMove(move);
     await wait(900);
     show(state.game, false);
     busy = false;
     view.setInteractive(true);
-    say(`Nu jij! ${ex.text}`);
+    say(nowYou(ex.text));
     decorate();
   }
 
@@ -245,11 +252,16 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
       tray?.update(state.start.board, play(before, move).board);
       cheer(dammie, 'cheer', 700);
     }
+    // Dammie reageert: juichen bij een slag, trots bij een dam, anders een knikje.
+    if (move.promotes) react('king');
+    else if (move.captures.length) react('capture');
+    else nod();
     view.setInteractive(false); // pas weer aan als de volgende stand klaarstaat
     const out = onMove(state, move);
     state = out.state;
     const { type, message, reply, between, after } = out.outcome;
     say(message);
+    if (type === 'retry' || type === 'reset') react('almost');
     if (reply) {
       // Zwart zet terug (of laat zien wat er misgaat), met een sprongetje.
       // Het bord blijft uit tot de nieuwe stand klaarstaat.
@@ -274,7 +286,10 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
     state = out.state;
     if (tapInfo.sq) lastSquare = tapInfo.sq;
     say(out.outcome.message);
-    if (out.outcome.type === 'wrong') view.flash(tapInfo.row, tapInfo.col);
+    if (out.outcome.type === 'wrong') {
+      view.flash(tapInfo.row, tapInfo.col);
+      react('almost');
+    }
     decorate();
     if (out.outcome.type === 'done') solved();
   }
@@ -300,6 +315,7 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
     const got = stars(state);
     if (lastSquare) view.burstAt(lastSquare, 'stars');
     cheer(dammie, 'cheer', 1100);
+    react('solved');
     const from = (lastSquare && view.squareCenter(lastSquare)) || centerOf(view.element);
     flyStars(from, dots.querySelector(`[data-i="${index}"]`), got);
     onSolved(index, got, screen);
@@ -310,6 +326,7 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
     const out = nextHint(state);
     state = out.state;
     if (out.hint.text) say(out.hint.text);
+    react('hint');
     view.clearSelection();
     decorate();
   });
@@ -347,7 +364,7 @@ export function showDialog({ title, text = null, label, starsCount = null, extra
   const row = starsCount != null ? starRow(starsCount) : null;
   const dialog = el('div', { class: `result${feast ? ' feast' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': label || title }, [
     el('div', { class: 'result-card' }, [
-      dammieFace(() => (spoken ? sayText : ''), `big${feast ? ' dance' : ''}`),
+      dammieFace(() => (spoken ? sayText : ''), `big${feast ? ' dance' : ''}`, feast ? 'proud' : 'happy'),
       el('h2', { text: title }),
       text ? el('p', { text }) : null,
       row ? el('div', { class: 'big-stars' }, [row]) : null,
