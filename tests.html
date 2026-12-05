@@ -51,8 +51,12 @@
 <script type="module">
   import { runAllTests } from './tests.js';
 
+  // Dammie's eigen stem: de lijsten eerst inlezen.
+  const readJson = (f) => fetch(f).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const voice = { lines: await readJson('voice/lines.json'), manifest: await readJson('voice/alex/index.json') };
+
   function render() {
-    const { results, info } = runAllTests();
+    const { results, info } = runAllTests({ voice });
     const failed = results.filter((r) => !r.ok);
     const sum = document.getElementById('samenvatting');
     sum.className = 'samenvatting ' + (failed.length ? 'fout' : 'ok');

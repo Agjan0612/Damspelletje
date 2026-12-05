@@ -24,6 +24,7 @@ import {
 } from './storage.js';
 import { el, dammieBubble } from './shared.js';
 import { speak, playSound, deviceVoices, chooseVoice, voiceId, voiceLabel, isRobotVoice } from './speech.js';
+import { DEVICE_VOICE, DAMMIE_VOICE_NAME } from './voice.js';
 import { showDialog, closeDialog, bigButton } from './lessons-ui.js';
 
 const animalIcon = (p) => animalById(p.animal)?.icon || '❔';
@@ -361,12 +362,11 @@ const VOICE_TIP =
 const SAMPLE = 'Hoi! Ik ben Dammie. Zo klink ik.';
 
 function voiceText() {
-  if (!globalThis.speechSynthesis) return 'ℹ️ Deze browser kan niet praten. Dammie laat alles als tekst zien.';
+  const dammie = `🗣️ Standaard praat Dammie met zijn eigen stem. De kinderen kozen die zelf uit voorbeelden (Piper-stem "alex", vrij te gebruiken, licentie CC0). Die zinnen zitten in de app zelf; er gaat niets naar internet. Een tekst die Dammie niet heeft ingesproken (bijvoorbeeld met een naam), zegt de stem van het apparaat.`;
+  if (!globalThis.speechSynthesis) return dammie;
   const best = chooseVoice(deviceVoices());
-  if (!best) {
-    return `ℹ️ Er is geen Nederlandse stem op dit apparaat gevonden. Dammie laat alles als tekst zien. Een stem toevoegen kan zo: Instellingen → Toegankelijkheid → Gesproken materiaal → Stemmen → Nederlands.`;
-  }
-  return `🗣️ Kies per kind een stem. Bij "Vanzelf" kiest Dammie de mooiste Nederlandse vrouwenstem op dit apparaat (nu: ${voiceLabel(best)}). ${VOICE_TIP}`;
+  if (!best) return `${dammie} Er is geen Nederlandse stem op dit apparaat gevonden; zulke teksten staan dan alleen op het scherm.`;
+  return `${dammie} Liever de stem van het apparaat? Kies die per kind hieronder. Bij "Vanzelf" kiest Dammie de mooiste Nederlandse vrouwenstem (nu: ${voiceLabel(best)}). ${VOICE_TIP}`;
 }
 
 // Keuzelijst met de Nederlandse stemmen van dit apparaat. Kiezen = bewaren
@@ -380,12 +380,18 @@ function voicePicker(p) {
     const voices = normal.length ? normal : all;
     const saved = listProfiles().find((q) => q.id === p.id)?.settings.voice || '';
     const best = chooseVoice(voices);
+    // '' = Dammie's eigen stem (standaard), 'device' = vanzelf de beste van
+    // het apparaat, anders een stem van het apparaat.
     select.replaceChildren(
-      el('option', { value: '', text: best ? `Vanzelf: ${voiceLabel(best)}` : 'Vanzelf' }),
-      ...voices.map((v) => el('option', { value: voiceId(v), text: voiceLabel(v) })),
+      el('option', { value: '', text: `${DAMMIE_VOICE_NAME} (eigen stem)` }),
+      ...(voices.length
+        ? [
+            el('option', { value: DEVICE_VOICE, text: best ? `Apparaat, vanzelf: ${voiceLabel(best)}` : 'Apparaat, vanzelf' }),
+            ...voices.map((v) => el('option', { value: voiceId(v), text: `Apparaat: ${voiceLabel(v)}` })),
+          ]
+        : []),
     );
-    select.value = voices.some((v) => voiceId(v) === saved) ? saved : '';
-    select.disabled = !voices.length;
+    select.value = saved === DEVICE_VOICE || voices.some((v) => voiceId(v) === saved) ? saved : '';
   };
   fill();
   globalThis.speechSynthesis?.addEventListener?.('voiceschanged', fill, { once: true });

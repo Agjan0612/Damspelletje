@@ -3,7 +3,10 @@
 // Spraak:
 // - Alles wat in Dammie's tekstballon of in een kaartje komt, zegt hij ook
 //   hardop (shared.js en lessons-ui.js roepen speak() aan).
-// - Alleen een Nederlandse stem van het apparaat zelf. Liefst een
+// - Dammie's eigen stem (voice.js): vooraf ingesproken zinnen, gekozen door
+//   de kinderen. Dat is de standaard (settings.voice = ''). Heeft een tekst
+//   een zin zonder bestandje, dan zegt de stem van het apparaat de hele tekst.
+// - Anders, of als een ouder dat kiest: een Nederlandse stem van het apparaat zelf. Liefst een
 //   vrouwenstem (Claire, dan Ellen), daarna nl-NL, nl-BE, een andere nl-stem.
 //   Robotstemmen (Eddy, Oma, Rocko, ... op de iPad) alleen als er niets
 //   anders is. Een ouder kan per kind zelf een stem kiezen (settings.voice).
@@ -24,6 +27,7 @@
 // schakelaars zitten in de hoek voor ouders).
 
 import { loadSettings } from './storage.js';
+import { clipsFor, voiceManifest, loadVoiceManifest, CLIP_GAP, DEVICE_VOICE } from './voice.js';
 
 export const SPEECH_RATE = 0.9; // iets rustiger dan normaal
 export const SPEECH_PITCH = 1.0; // normale toon: hoger maakte de computerstem vreemder
@@ -139,58 +143,211 @@ export function deviceVoices() {
 // De stem van het kind dat nu speelt (of die van `preferred`).
 export function dutchVoice(preferred = loadSettings().voice) {
   const s = synth();
-  return s ? chooseVoice(s.getVoices?.() || [], preferred) : null;
+  return s ? chooseVoice(s.getVoices?.() || [], preferred === DEVICE_VOICE ? '' : preferred) : null;
 }
+
+// Gebruikt dit kind Dammie's eigen stem? ('' = ja, de standaard.)
+export const wantsDammieVoice = (preferred = loadSettings().voice) => !preferred;
+const canPlayClips = () => !!(globalThis.AudioContext || globalThis.webkitAudioContext);
 
 // Kan Dammie praten? (Spraak staat aan, en er is een Nederlandse stem.)
 export function canSpeak() {
-  return !!synth() && loadSettings().speech && !!dutchVoice();
+  if (!loadSettings().speech) return false;
+  if (wantsDammieVoice() && canPlayClips()) return true;
+  return !!synth() && !!dutchVoice();
 }
 
 // Zegt `text` hardop.
 //   force   ook als het net al gezegd is (tik op Dammie)
 //   queue   na de vorige zin, in plaats van die te onderbreken (kaartjes)
 //   always  ook als spraak voor dit kind uit staat ("Probeer de stem")
-//   voice   deze stem (voiceId) in plaats van die van het kind (proberen)
+//   voice   deze stem in plaats van die van het kind (proberen): '' =
+//           Dammie's eigen stem, 'device' = vanzelf, of een voiceId
 //   onend   wordt aangeroepen als de zin klaar is (of afgebroken)
 export function speak(text, { force = false, queue = false, always = false, voice: tryVoice, onend } = {}) {
-  const s = synth();
-  if (!s || typeof globalThis.SpeechSynthesisUtterance !== 'function') return false;
   if (!always && !loadSettings().speech) return false;
   const clean = cleanForSpeech(text);
   if (!clean) return false;
   const now = Date.now();
   if (!force && isRepeat(clean, recent, now)) return false;
-  const voice = tryVoice === undefined ? dutchVoice() : dutchVoice(tryVoice);
-  if (!voice) return false; // geen Nederlandse stem: alleen tekst
+  const pref = tryVoice === undefined ? loadSettings().voice : tryVoice;
+  const ctx = audioContext();
+  const files = wantsDammieVoice(pref) && ctx ? clipsFor(clean, voiceManifest()) : null;
+  const device = files ? null : deviceItem(clean, pref);
+  if (!files && !device) return false; // geen stem: alleen tekst
   recent = [...recent.filter((r) => r.text !== clean && now - r.at < REPEAT_MS), { text: clean, at: now }];
-  const u = new globalThis.SpeechSynthesisUtterance(clean);
-  u.voice = voice;
-  u.lang = voice.lang;
-  u.rate = SPEECH_RATE;
-  u.pitch = SPEECH_PITCH;
-  u.onstart = () => setTalking(true);
-  const done = () => {
-    setTalking(false);
-    onend?.();
-  };
-  u.onend = done;
-  u.onerror = done;
-  try {
-    if (!queue) s.cancel(); // iets nieuws gaat voor
-    s.speak(u);
-  } catch {
-    return false;
-  }
+  enqueue({ start: files ? (done) => clipItem(ctx, files, clean, pref, done) : device, onend }, queue);
   return true;
 }
 
+// ---------------------------------------------------------------------------
+// Eén rij voor alles wat Dammie zegt (eigen stem en apparaatstem samen):
+// iets nieuws onderbreekt, `queue` wacht netjes op zijn beurt.
+// ---------------------------------------------------------------------------
+
+let line = []; // wachtende teksten: { start(done) → stop, onend }
+let current = null; // { id, stop }
+let runId = 0;
+
+function playNext() {
+  const item = line.shift();
+  if (!item) {
+    current = null;
+    setTalking(false);
+    return;
+  }
+  const id = ++runId;
+  let finished = false;
+  const done = () => {
+    if (finished) return;
+    finished = true;
+    try {
+      item.onend?.();
+    } finally {
+      if (current?.id === id) playNext();
+    }
+  };
+  current = { id, stop: null };
+  setTalking(true);
+  current.stop = item.start(done);
+}
+
+function enqueue(item, queue) {
+  if (!queue) stopSpeaking();
+  line.push(item);
+  if (!current) playNext();
+}
+
+// De stem van het apparaat: één zin. Geeft een start-functie, of null.
+function deviceItem(clean, pref) {
+  const s = synth();
+  if (!s || typeof globalThis.SpeechSynthesisUtterance !== 'function') return null;
+  const voice = dutchVoice(pref);
+  if (!voice) return null;
+  return (done) => {
+    const u = new globalThis.SpeechSynthesisUtterance(clean);
+    u.voice = voice;
+    u.lang = voice.lang;
+    u.rate = SPEECH_RATE;
+    u.pitch = SPEECH_PITCH;
+    // Sommige apparaten vergeten "klaar" te melden: dan na een ruime tijd door.
+    const timer = setTimeout(() => finish(), 4000 + clean.length * 120);
+    const finish = () => {
+      clearTimeout(timer);
+      done();
+    };
+    u.onend = finish;
+    u.onerror = finish;
+    try {
+      s.speak(u);
+    } catch {
+      finish();
+    }
+    return () => {
+      try {
+        s.cancel();
+      } catch {
+        // niets aan de hand
+      }
+      finish();
+    };
+  };
+}
+
+// Dammie's eigen stem: de bestandjes na elkaar, met een korte stilte.
+// Lukt laden niet (bijv. geen internet en nog niet bewaard), dan alsnog de
+// stem van het apparaat.
+function clipItem(ctx, files, clean, pref, done) {
+  let stopped = false;
+  let source = null;
+  let fallbackStop = null;
+  (async () => {
+    if (ctx.state !== 'running') await ctx.resume?.().catch(() => {});
+    const buffers = await Promise.all(files.map((f) => clipBuffer(ctx, f)));
+    if (stopped) return;
+    if (ctx.state !== 'running' || buffers.some((b) => !b)) {
+      const dev = deviceItem(clean, pref === '' ? DEVICE_VOICE : pref);
+      if (dev) fallbackStop = dev(done);
+      else done();
+      return;
+    }
+    for (let i = 0; i < buffers.length && !stopped; i++) {
+      await new Promise((resolve) => {
+        try {
+          source = ctx.createBufferSource();
+          source.buffer = buffers[i];
+          source.connect(ctx.destination);
+          source.onended = resolve;
+          source.start(ctx.currentTime + (i ? CLIP_GAP : 0.02));
+        } catch {
+          resolve();
+        }
+      });
+    }
+    if (!stopped) done();
+  })().catch(() => done());
+  return () => {
+    stopped = true;
+    try {
+      source?.stop();
+    } catch {
+      // was al klaar
+    }
+    if (fallbackStop) fallbackStop();
+    else done();
+  };
+}
+
+// Ingeladen bestandjes (de laatste paar, zodat het geheugen klein blijft).
+const buffers = new Map();
+const MAX_BUFFERS = 80;
+
+function clipBuffer(ctx, file) {
+  if (buffers.has(file)) return buffers.get(file);
+  const p = (async () => {
+    try {
+      const r = await globalThis.fetch(file);
+      if (!r.ok) return null;
+      const data = await r.arrayBuffer();
+      return await new Promise((resolve) => {
+        try {
+          const q = ctx.decodeAudioData(data, resolve, () => resolve(null));
+          q?.catch?.(() => resolve(null));
+        } catch {
+          resolve(null);
+        }
+      });
+    } catch {
+      return null;
+    }
+  })();
+  buffers.set(file, p);
+  p.then((b) => b || buffers.delete(file));
+  if (buffers.size > MAX_BUFFERS) buffers.delete(buffers.keys().next().value);
+  return p;
+}
+
+// Voor de tests: alles terug naar het begin (ook het nep-AudioContext weg).
+export function resetSpeechForTests() {
+  line = [];
+  current = null;
+  recent = [];
+  audio = null;
+  buffers.clear();
+}
+
 export function stopSpeaking() {
+  const dropped = line;
+  line = [];
+  const cur = current;
+  current = null;
+  cur?.stop?.();
   try {
     synth()?.cancel();
   } catch {
     // niets aan de hand
   }
+  for (const item of dropped) item.onend?.();
   setTalking(false);
 }
 
@@ -325,6 +482,7 @@ export function playSound(name) {
 // ---------------------------------------------------------------------------
 
 export function unlockAudio() {
+  loadVoiceManifest();
   const ctx = audioContext();
   if (ctx && ctx.state !== 'running') ctx.resume?.().catch(() => {});
   const s = synth();
@@ -350,4 +508,5 @@ export function installAudioUnlock(target = globalThis.document) {
   target.addEventListener('keydown', once, true);
   // Sommige browsers laden de stemmen pas later; vraag ze alvast op.
   synth()?.getVoices?.();
+  loadVoiceManifest();
 }
