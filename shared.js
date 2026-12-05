@@ -2,17 +2,9 @@
 
 import { isKing, legalMoves, getGeometry } from './rules.js';
 import { speak, canSpeak } from './speech.js';
+import { DAMMIE_SVG, CROWN_SVG, splitBalloons, readMs, setMood, react, nod, startBlinking } from './dammie.js';
 
-export const DAMMIE_SVG = `
-<svg viewBox="0 0 64 64" aria-hidden="true">
-  <circle cx="32" cy="34" r="27" fill="#7a4a24"/>
-  <circle cx="32" cy="31" r="27" fill="#fff6e6" stroke="#7a4a24" stroke-width="2.5"/>
-  <circle cx="32" cy="31" r="19" fill="none" stroke="#e7d3b3" stroke-width="2.5"/>
-  <circle cx="24" cy="27" r="4.2" fill="#2b1d12"/><circle cx="40" cy="27" r="4.2" fill="#2b1d12"/>
-  <circle cx="25.4" cy="25.6" r="1.4" fill="#fff"/><circle cx="41.4" cy="25.6" r="1.4" fill="#fff"/>
-  <path d="M23 37 q9 8 18 0" fill="none" stroke="#2b1d12" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="18" cy="35" r="3" fill="#f6b8a8" opacity=".8"/><circle cx="46" cy="35" r="3" fill="#f6b8a8" opacity=".8"/>
-</svg>`;
+export { DAMMIE_SVG };
 
 // Klein hulpje om HTML-elementen te maken.
 export function el(tag, attrs = {}, children = []) {
@@ -31,8 +23,11 @@ export function el(tag, attrs = {}, children = []) {
 
 // Dammie's gezicht is een knop: tik erop en hij zegt het nog eens.
 // Kan hij praten, dan staat er een klein luidsprekertje bij.
-export function dammieFace(getText, extraClass = '') {
-  return el(
+// `mood` = het gezichtje (dammie.js, MOODS). Boven zijn hoofd kan een
+// kroontje staan (trots) of drie denkpuntjes (nadenken).
+export function dammieFace(getText, extraClass = '', mood = 'happy') {
+  startBlinking();
+  const face = el(
     'button',
     {
       class: `dammie-face${extraClass ? ` ${extraClass}` : ''}`,
@@ -40,28 +35,93 @@ export function dammieFace(getText, extraClass = '') {
       'aria-label': 'Dammie: nog eens horen',
       onclick: () => speak(getText(), { force: true }),
     },
-    [el('span', { class: 'dammie-svg', html: DAMMIE_SVG }), canSpeak() ? el('span', { class: 'dammie-speaker', 'aria-hidden': 'true', text: '🔊' }) : null],
+    [
+      el('span', { class: 'dammie-crown', 'aria-hidden': 'true', html: CROWN_SVG }),
+      el('span', { class: 'dammie-svg', html: DAMMIE_SVG }),
+      el('span', { class: 'dammie-dots', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i')]),
+      canSpeak() ? el('span', { class: 'dammie-speaker', 'aria-hidden': 'true', text: '🔊' }) : null,
+    ],
   );
+  face.dataset.mood = mood;
+  return face;
 }
 
 // Een zin netjes afsluiten: "Super goed" + "!" als er nog geen leesteken staat.
 export const sentence = (t) => (!t ? '' : /[.!?]$/.test(t.trim()) ? t.trim() : `${t.trim()}.`);
 
 // Dammie met een tekstballon. `say(tekst)` verandert wat hij zegt, en hij
-// zegt het ook hardop (speech.js).
+// zegt het ook hardop (speech.js). Een lange tekst komt in twee korte
+// ballonnen na elkaar (dammie.js, splitBalloons): eerst de uitleg, dan de
+// opdracht. Tik op Dammie = alles nog eens horen.
+//   say(t, { silent: true })  alleen laten zien, niet hardop (bijv. "Jij
+//                             bent aan zet." na elke gewone zet)
+//   react(gebeurtenis)        gezichtje (dammie.js, REACTIONS)
+//   nod()                     klein knikje
 export function dammieBubble(text, extraClass = '') {
-  const textEl = el('p', { class: 'bubble-text', text, 'aria-live': 'polite' });
-  const box = el('div', { class: `dammie ${extraClass}` }, [
-    dammieFace(() => textEl.textContent),
-    el('div', { class: 'bubble' }, [textEl]),
-  ]);
-  speak(text);
+  const textEl = el('p', { class: 'bubble-text', 'aria-live': 'polite' });
+  const bubble = el('div', { class: 'bubble' }, [textEl]);
+  let full = '';
+  const face = dammieFace(() => full);
+  const box = el('div', { class: `dammie ${extraClass}` }, [face, bubble]);
+  let token = 0; // een nieuwe zin maakt de vorige ballonnen ongeldig
+
+  // Geeft een belofte terug die klaar is als Dammie alles gezegd heeft
+  // (of als er iets nieuws komt).
+  let finish = () => {};
+  function show(t, { silent = false } = {}) {
+    finish();
+    let resolve;
+    const done = new Promise((r) => (resolve = r));
+    finish = resolve;
+    const my = ++token;
+    full = t || '';
+    const parts = splitBalloons(full);
+    let i = 0;
+    const step = () => {
+      if (my !== token) return;
+      const part = parts[i] || '';
+      textEl.textContent = part;
+      bubble.classList.toggle('more', i < parts.length - 1);
+      if (i > 0) {
+        bubble.classList.remove('next');
+        void bubble.offsetWidth;
+        bubble.classList.add('next');
+      }
+      const last = i >= parts.length - 1;
+      i += 1;
+      if (last) {
+        let ended = false;
+        const end = () => {
+          if (ended) return;
+          ended = true;
+          resolve();
+        };
+        const spoke = !silent && speak(part, { onend: end });
+        setTimeout(end, spoke ? readMs(part) * 2 : readMs(part));
+        return;
+      }
+      // Volgende ballon als Dammie klaar is met praten, of na een rustige
+      // leestijd (als hij niet praat, of als de stem niets laat weten).
+      let moved = false;
+      const go = () => {
+        if (moved) return;
+        moved = true;
+        setTimeout(step, 350);
+      };
+      const spoke = !silent && speak(part, { onend: go });
+      setTimeout(go, spoke ? readMs(part) * 2 : readMs(part));
+    };
+    step();
+    return done;
+  }
+
+  show(text);
   return {
     box,
-    say: (t) => {
-      textEl.textContent = t;
-      speak(t);
-    },
+    say: show,
+    react: (event) => react(face, event),
+    mood: (m, ms = 0) => setMood(face, m, ms),
+    nod: () => nod(face),
   };
 }
 

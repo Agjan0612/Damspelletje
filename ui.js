@@ -264,7 +264,7 @@ function showGame(firstMessage) {
   const turnLabel = el('span', { class: 'turn-label' });
   const turnBox = el('div', { class: 'turn' }, [turnDot, turnLabel]);
   const boardWrap = el('div', { class: 'board-wrap' });
-  const { box: dammie, say } = dammieBubble('');
+  const { box: dammie, say, react, mood, nod } = dammieBubble('');
   const actions = el('div', { class: 'actions' });
   const bar = el('header', { class: 'bar' }, [homeBtn, turnBox, undoBtn]);
   // Buitbakjes: daar vliegen de geslagen stukken heen (celebrate.js).
@@ -305,6 +305,9 @@ function showGame(firstMessage) {
 
   // Toont de laatste stand. `text` = wat Dammie zegt. Is de computer aan
   // zet, dan zegt Dammie eerst `text` en gaat de computer nadenken.
+  // Tegen de computer zegt Dammie "Jij bent aan zet." niet elke keer
+  // hardop (alleen in de ballon): minder praten. Behalve bij de eerste zet.
+  let started = false;
   function refresh(text) {
     game = last();
     view.setGame(game);
@@ -318,7 +321,9 @@ function showGame(firstMessage) {
       finish(status);
     } else if (humanTurn(game)) {
       view.setInteractive(true);
-      say(text || yourTurn(game));
+      const t = text || yourTurn(game);
+      say(t, { silent: vs && started && t === yourTurn(game) && t === 'Jij bent aan zet.' });
+      started = true;
     } else {
       computerTurn(text);
     }
@@ -334,7 +339,13 @@ function showGame(firstMessage) {
     tray.update(current.history[0].board, after.board);
     const praise = praiseText(move, mover, before, config);
     if (praise) cheer(dammie, 'cheer', 900);
+    // Dammie reageert: juichen bij een slag, trots bij een dam, anders een knikje.
+    if (move.promotes) react('king');
+    else if (move.captures.length) react('capture');
+    else nod();
     if (!vs) return refresh(praise ? `${praise} ${turnText(after)}` : null);
+    // Even laten zien dat Dammie juicht, voor de computer gaat nadenken.
+    if (move.captures.length || move.promotes) await wait(900);
 
     // Tegen de computer: gaf het kind net iets weg? Dan eerst even vragen.
     const gift = !gameStatus(after).over && giveaway(before, move);
@@ -353,6 +364,7 @@ function showGame(firstMessage) {
     undoBtn.disabled = false;
     const attackers = captureMoves(game.board, game.size, game.turn, game.options).map((m) => m.from);
     view.setDecorations({ glow: [...new Set(attackers)] });
+    react('giveaway');
     say(`Oei! Nu kan ${opp.name} ${piecesText(gift.take)} slaan. Zullen we het nog eens proberen?`);
     actions.replaceChildren(
       el('div', { class: 'choice-buttons' }, [
@@ -366,7 +378,10 @@ function showGame(firstMessage) {
     thinking = true;
     undoBtn.disabled = true;
     view.setInteractive(false);
-    say(`${text ? `${text} ` : ''}${opp.icon} ${opp.name} denkt na…`);
+    // Dammie denkt mee (gezichtje + drie puntjes). "denkt na" staat in de
+    // ballon; hardop alleen als er ook iets anders te zeggen is.
+    react('thinking');
+    say(`${text ? `${text} ` : ''}${opp.icon} ${opp.name} denkt na…`, { silent: !text });
     const before = last();
     const [move] = await Promise.all([askComputer(before, vs.level), wait(THINK_MIN_MS)]);
     // Ben je intussen naar een ander scherm gegaan? Dan telt deze zet niet.
@@ -374,6 +389,9 @@ function showGame(firstMessage) {
     if (move) await view.animateMove(move);
     if (!screen.isConnected || last() !== before) return;
     thinking = false;
+    // Oei: de computer sloeg een stuk van het kind (of haalde een dam).
+    if (move?.captures.length || move?.promotes) react('lost');
+    else mood('happy');
     if (!move) return refresh(); // kan niet (dan was de partij al uit), maar voor de zekerheid
     current.history.push(play(before, move));
     return refresh(computerText(move));
@@ -394,6 +412,7 @@ function showGame(firstMessage) {
   function undo() {
     if (thinking || current.history.length < 2) return;
     current.history.pop();
+    mood('happy');
     // Tegen de computer: terug tot het kind weer aan zet is.
     if (vs) while (current.history.length > 1 && last().turn !== HUMAN) current.history.pop();
     closeResult();
@@ -410,6 +429,7 @@ function showGame(firstMessage) {
     say(`${title} ${why}`);
     // Gewonnen: groot feest. Verloren tegen de computer: Dammie troost.
     const mood = !status.winner ? 'draw' : !vs || status.winner === HUMAN ? 'win' : 'loss';
+    react(mood);
     if (mood === 'win') {
       playSound('fanfare');
       confetti({ count: 70 });
@@ -532,10 +552,11 @@ function showResult({ title, why }, { onUndo, config, suggestUp, badges = [], mo
   if (extraSay) speak(extraSay, { queue: true });
   if (note) playSound('badge');
   const face = { win: 'big dance', loss: 'big comfort' }[mood] || 'big';
+  const faceMood = { win: 'cheer', loss: 'comfort' }[mood] || 'happy';
   const dialog = el('div', { class: `result${mood === 'win' ? ' feast' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, [
     el('div', { class: 'result-card' }, [
       mood === 'win' ? el('div', { class: 'trophy', 'aria-hidden': 'true', text: '🏆' }) : null,
-      dammieFace(() => [sentence(title), sentence(why), extraSay].filter(Boolean).join(' '), face),
+      dammieFace(() => [sentence(title), sentence(why), extraSay].filter(Boolean).join(' '), face, faceMood),
       mood === 'loss' ? el('div', { class: 'hug', 'aria-hidden': 'true', text: '🤗' }) : null,
       // Bij winst stuitert de beker er al boven: niet nog eens in de titel.
       el('h2', { text: mood === 'win' ? title.replace(/\s*🏆$/, '') : title }),

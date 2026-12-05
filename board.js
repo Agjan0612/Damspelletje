@@ -301,8 +301,10 @@ export function createBoardView(container, { onMove = () => {}, onFeedback = () 
       p.classList.remove('hop');
     } else {
       placePiece(p, move.to);
-      playSound('hop');
+      if (move.captures.length) playSound('hop');
     }
+    // Een gewone zet landt met een zacht houten "tok".
+    if (!move.captures.length && !move.promotes) playSound('tok');
     if (move.captures.length > 0) {
       playSound('capture');
       // Elk geslagen stuk wipt van het bord en vliegt naar het buitbakje:

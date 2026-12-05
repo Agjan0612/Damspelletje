@@ -112,7 +112,7 @@ body { background: radial-gradient(ellipse at 50% 30%, var(--bg-glow) 0%, var(--
   border-radius: 50%;
   background: none;
 }
-.dammie-face.big { display: block; width: 96px; height: 96px; margin: 0 auto 4px; }
+.dammie-face.big { display: block; width: 120px; height: 120px; margin: 14px auto 4px; }
 .dammie-face svg { width: 100%; height: 100%; display: block; }
 .dammie-svg { display: block; width: 100%; height: 100%; }
 .dammie-face:active .dammie-svg { transform: scale(.94); }
@@ -135,6 +135,78 @@ body { background: radial-gradient(ellipse at 50% 30%, var(--bg-glow) 0%, var(--
 .talking .dammie-svg { animation: talk .5s ease-in-out infinite; }
 @keyframes talk { 50% { transform: translateY(-3px) rotate(-3deg); } }
 @media (prefers-reduced-motion: reduce) { .talking .dammie-svg { animation: none; } }
+
+/* ---------- Dammie leeft (dammie.js) ---------- */
+
+/* Groter in het spel: ruim in de zijkolom, iets kleiner onder het bord. */
+.game .dammie-face { width: 84px; height: 84px; }
+@media (min-aspect-ratio: 5/4) { .game .side .dammie-face { width: 112px; height: 112px; margin-top: 14px; } }
+
+/* Gezichtjes: alleen de ogen en mond van het gekozen gezichtje. */
+.dammie-svg .mood { display: none; }
+.dammie-face:not([data-mood]) .mood-happy,
+.dammie-face[data-mood="happy"] .mood-happy,
+.dammie-face[data-mood="cheer"] .mood-cheer,
+.dammie-face[data-mood="surprised"] .mood-surprised,
+.dammie-face[data-mood="think"] .mood-think,
+.dammie-face[data-mood="wink"] .mood-wink,
+.dammie-face[data-mood="proud"] .mood-proud,
+.dammie-face[data-mood="comfort"] .mood-comfort { display: inline; }
+.dammie-face[data-mood="cheer"] .cheek,
+.dammie-face[data-mood="proud"] .cheek { opacity: 1; }
+
+/* Knipperen: de ogen even dicht. */
+.dammie-svg .eyes { transform-box: fill-box; transform-origin: center; transition: transform .07s; }
+.dammie-face.blink .eyes { transform: scaleY(.1); }
+
+/* Trots: een kroontje boven zijn hoofd. */
+.dammie-crown {
+  position: absolute;
+  left: 50%;
+  top: -22%;
+  width: 46%;
+  transform: translateX(-50%) scale(0);
+  transition: transform .35s cubic-bezier(.3, 1.6, .5, 1);
+  pointer-events: none;
+}
+.dammie-crown svg { display: block; width: 100%; height: auto; }
+.dammie-face[data-mood="proud"] .dammie-crown { transform: translateX(-50%) rotate(-8deg) scale(1); }
+
+/* Nadenken: drie puntjes die om de beurt opspringen. */
+.dammie-dots {
+  position: absolute;
+  right: -10%;
+  top: -6%;
+  display: none;
+  gap: 3px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 2px solid var(--line);
+}
+.dammie-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--text); animation: dot 1.2s ease-in-out infinite; }
+.dammie-dots i:nth-child(2) { animation-delay: .2s; }
+.dammie-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes dot { 0%, 60%, 100% { transform: none; opacity: .5; } 30% { transform: translateY(-4px); opacity: 1; } }
+.dammie-face[data-mood="think"] .dammie-dots { display: flex; }
+.dammie-face[data-mood="think"] .dammie-svg { transform: rotate(-6deg); transition: transform .3s; }
+
+/* Een klein knikje bij een gewone zet. */
+.dammie-face.nod .dammie-svg { animation: nod .5s ease-in-out; }
+@keyframes nod {
+  0%, 100% { transform: none; }
+  35% { transform: translateY(4px) rotate(2deg) scale(1, .97); }
+  70% { transform: translateY(-1px); }
+}
+
+/* Twee ballonnen na elkaar: de tweede komt zacht binnen. */
+.bubble.next .bubble-text { animation: nextballoon .35s ease-out; }
+@keyframes nextballoon { from { opacity: 0; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dammie-face.nod .dammie-svg, .bubble.next .bubble-text, .dammie-dots i { animation: none; }
+  .dammie-crown { transition: none; }
+}
 .bubble {
   position: relative;
   flex: 1;
@@ -1152,4 +1224,15 @@ body { background: radial-gradient(ellipse at 50% 30%, var(--bg-glow) 0%, var(--
   .piece.crowning .disc, .piece.crowning svg { animation: none; }
   .stars i.waiting { opacity: 1; transform: none; }
   .burst, .confetti, .flying-star, .piece.flying { display: none; }
+}
+
+/* Er komt nog een ballon: drie zachte puntjes rechtsonder. */
+.bubble.more::after {
+  content: "•••";
+  position: absolute;
+  right: 10px;
+  bottom: 2px;
+  font-size: .7rem;
+  letter-spacing: 2px;
+  color: var(--muted);
 }

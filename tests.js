@@ -78,6 +78,7 @@ import {
 import { chooseMove, giveaway, moveCost, adaptLevel, clampLevel, LEVELS } from './ai.js';
 import { LESSONS } from './lessons.js';
 import { lootCounts, FEAST_TEXT } from './celebrate.js';
+import { MOODS, REACTIONS, moodFor, splitBalloons, sentences, nowYou, BALLOON_MAX, DAMMIE_SVG } from './dammie.js';
 import { MINI_GAMES } from './minigames.js';
 import {
   startExercise,
@@ -2267,7 +2268,7 @@ test('Spraak', 'Dezelfde zin vlak na elkaar klinkt maar één keer, ook om en om
 
 test('Spraak', 'Geluidjes zijn kort en zacht, en er is geen fout-geluid', () => {
   assertEqual(Object.keys(SOUNDS).sort(), [
-    'badge', 'capture', 'comfort', 'fanfare', 'hop', 'king', 'loot', 'sparkle', 'star1', 'star2', 'star3', 'success',
+    'badge', 'capture', 'comfort', 'fanfare', 'hop', 'king', 'loot', 'sparkle', 'star1', 'star2', 'star3', 'success', 'tok',
   ]);
   for (const name of Object.keys(SOUNDS)) assert(!/fout|wrong|error|bijna/i.test(name), `fout-geluid: ${name}`);
   for (const [name, notes] of Object.entries(SOUNDS)) {
@@ -2350,6 +2351,64 @@ test('Spraak', 'Spraak, geluid en stem per kind: standaard aan/vanzelf, apart in
     assert(importBackup(odd).ok);
     assertEqual(loadSettings(), { speech: true, sound: true, voice: '' }, 'alleen een echte "uit" zet iets uit');
   });
+});
+
+// ---------------------------------------------------------------------------
+// Dammie leeft (dammie.js)
+// ---------------------------------------------------------------------------
+
+test('Dammie', 'Dammie heeft 7 gezichtjes, elk met eigen ogen en mond in de tekening', () => {
+  assertEqual(MOODS, ['happy', 'cheer', 'surprised', 'think', 'wink', 'proud', 'comfort']);
+  for (const m of MOODS) {
+    const parts = DAMMIE_SVG.split(`class="mood mood-${m}"`);
+    assertEqual(parts.length, 2, `gezichtje ${m} staat er precies één keer in`);
+    const part = parts[1].split('<g class="mood')[0];
+    assert((part.match(/<(path|circle|ellipse)/g) || []).length >= 3, `${m}: ogen en mond`);
+  }
+  // Knipperen gaat over de ogen: die moeten er zijn bij blij, verbaasd en nadenken.
+  for (const m of ['happy', 'surprised', 'think']) {
+    const part = DAMMIE_SVG.split(`mood-${m}"`)[1].split('<g class="mood')[0];
+    assert(part.includes('class="eyes"'), `${m}: ogen om mee te knipperen`);
+  }
+});
+
+test('Dammie', 'Dammie reageert op het spel met het goede gezichtje', () => {
+  const want = {
+    capture: 'cheer', king: 'proud', lost: 'surprised', giveaway: 'surprised', thinking: 'think',
+    hint: 'wink', almost: 'comfort', solved: 'cheer', loss: 'comfort', win: 'cheer', feast: 'proud', draw: 'happy',
+  };
+  for (const [event, mood] of Object.entries(want)) assertEqual(moodFor(event)?.mood, mood, event);
+  for (const [event, r] of Object.entries(REACTIONS)) {
+    assert(MOODS.includes(r.mood), `${event}: onbekend gezichtje ${r.mood}`);
+    assert(r.ms === 0 || (r.ms >= 1000 && r.ms <= 3000), `${event}: kijkt na 1 à 3 s weer blij (of blijft tot iets anders)`);
+  }
+  assertEqual(moodFor('thinking').ms, 0, 'nadenken blijft tot de computer gezet heeft');
+  assertEqual(moodFor('iets-raars'), null);
+  // Nooit boos of verdrietig: "Bijna!" en verliezen geven een troostend gezicht.
+  assert(!MOODS.some((m) => /angry|sad|boos/.test(m)));
+});
+
+test('Dammie', 'Lange teksten worden twee korte ballonnen: eerst de uitleg, dan de opdracht', () => {
+  assertEqual(splitBalloons('Goed zo!'), ['Goed zo!']);
+  assertEqual(splitBalloons(''), []);
+  assertEqual(sentences('Goed zo! Sla nu. Wat zie je?'), ['Goed zo!', 'Sla nu.', 'Wat zie je?']);
+  const long = 'Staat er een zwarte schijf vlak voor je, met een leeg veld erachter? Dan spring je eroverheen en sla je hem! Sla de zwarte schijf.';
+  const b = splitBalloons(long);
+  assertEqual(b.length, 2);
+  assertEqual(b.join(' '), long, 'er valt niets weg');
+  assert(b.every((x) => x.length <= BALLOON_MAX), 'elke ballon is kort');
+  assert(b[1].endsWith('Sla de zwarte schijf.'), 'de opdracht staat in de laatste ballon');
+});
+
+test('Dammie', 'Elke vaste tekst past in hooguit twee korte ballonnen', () => {
+  const texts = allSpokenTexts();
+  for (const l of LESSONS) for (const ex of l.exercises) texts.push(nowYou(ex.text)); // na het voordoen
+  for (const t of texts) {
+    const b = splitBalloons(t);
+    assert(b.length <= 2, `meer dan 2 ballonnen: ${t}`);
+    for (const x of b) assert(x.length <= BALLOON_MAX, `ballon te lang (${x.length}): ${x}`);
+    assertEqual(b.join(' '), t.trim(), `tekst blijft heel: ${t}`);
+  }
 });
 
 // ---------------------------------------------------------------------------
