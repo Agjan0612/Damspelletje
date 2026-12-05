@@ -74,14 +74,14 @@ Arnout is geen programmeur: leg keuzes kort en in gewone taal uit (Nederlands).
 
 ## Stand van zaken (bijwerken aan het eind van elke sessie)
 
-Laatst bijgewerkt: 5 december 2026, na "Leuker, stap 2: Dammie leeft"
-(branch `claude/dammie-leeft`, pull request naar `main`). Het plan
+Laatst bijgewerkt: 5 december 2026, na pull request #12 ("Leuker, stap 2:
+Dammie leeft"). Die is samengevoegd in `main`. Het plan
 `docs/plan-leuker.md` is goedgekeurd door Arnout. De kinderen vonden het
 feest van stap 1 "leuk"; daar hoefde niets aan te veranderen.
 
 ### Wat er klaar is
-- Fase 0–7, de tussenstap "lievere stem" en leuker stap 1 zijn samengevoegd
-  in `main`; leuker stap 2 staat in een pull request. Zie README voor de tabel.
+- Fase 0–7, de tussenstap "lievere stem" en leuker stap 1 en 2, allemaal
+  samengevoegd in `main`. Zie README voor de tabel.
   - Regels (`rules.js`) met tests, speelbord voor 2 spelers, 2,5D-look.
   - 20 lessen met lessenkaart, hints (3 stappen) en sterren.
   - 54 puzzels in 9 thema's.
@@ -97,11 +97,10 @@ feest van stap 1 "leuk"; daar hoefde niets aan te veranderen.
     ook de echte worker.
 - Online via GitHub Pages: https://agjan0612.github.io/Damspelletje/
   (Pages publiceert vanaf `main`, een paar minuten na het samenvoegen).
-- Arnout heeft het feest gezien in video's van een echte speelsessie en
-  vond het "helemaal goed". Hij test het nog op de iPad met de kinderen
-  (zie pull request #10, "Testen op de iPad"). Vraag aan het begin van
-  stap 2 wat de kinderen ervan vonden (te druk? leuk?); komen daar punten
-  uit, los die dan eerst op.
+- Arnout heeft Dammie leeft gezien in een plaatje en video's en gaf
+  akkoord om samen te voegen. Hij test het nog op de iPad met de kinderen
+  (zie pull request #12, "Testen op de iPad"). Vraag aan het begin van
+  stap 5 wat de kinderen ervan vonden.
 
 ### Hoe de lessen en puzzels werken (voor wie verder bouwt)
 - **Les 1–8:** 6x6, één regel per les. **Les 9–20:** 8x8.
