@@ -37,6 +37,7 @@ import {
 import { newBadges } from './badges.js';
 import { applyBoardTheme, badgeNote, showTrophies } from './rewards-ui.js';
 import { showWhoPlays, showProfileEditor, openParents } from './profiles-ui.js';
+import { createLootTray, confetti, cheer, FEAST_TEXT } from './celebrate.js';
 
 const MIN_CELL_PX = 40; // kleinere vakjes zijn te priegelig voor kleine vingers
 
@@ -266,14 +267,27 @@ function showGame(firstMessage) {
   const { box: dammie, say } = dammieBubble('');
   const actions = el('div', { class: 'actions' });
   const bar = el('header', { class: 'bar' }, [homeBtn, turnBox, undoBtn]);
-  const side = el('div', { class: 'side' }, [bar, dammie, actions]);
-  const screen = el('main', { class: `screen game size-${game.size}` }, [side, boardWrap]);
+  // Buitbakjes: daar vliegen de geslagen stukken heen (celebrate.js).
+  const tray = createLootTray(
+    vs
+      ? [
+          { holds: 'b', owner: 'w', label: FEAST_TEXT.lootMine },
+          { holds: 'w', owner: 'b', label: `Buit van ${opp.name}` },
+        ]
+      : [
+          { holds: 'b', owner: 'w', label: FEAST_TEXT.lootWhite },
+          { holds: 'w', owner: 'b', label: FEAST_TEXT.lootBlack },
+        ],
+  );
+  const side = el('div', { class: 'side' }, [bar, dammie, tray.element, actions]);
+  const screen = el('main', { class: `screen game has-loot size-${game.size}` }, [side, boardWrap]);
   app.replaceChildren(screen);
 
   let thinking = false; // de computer is aan het nadenken
 
   const view = createBoardView(boardWrap, {
     onMove: handleMove,
+    lootTarget: (color, extra) => tray.target(color, extra),
     onFeedback: (result, g) => {
       const t = feedbackText(result, g);
       if (t) say(vs ? t.replace(/^Wit, je moet/, 'Je moet') : t);
@@ -294,6 +308,7 @@ function showGame(firstMessage) {
   function refresh(text) {
     game = last();
     view.setGame(game);
+    tray.update(current.history[0].board, game.board);
     view.setDecorations({});
     actions.replaceChildren();
     showTurn(game);
@@ -316,7 +331,9 @@ function showGame(firstMessage) {
     await view.animateMove(move);
     current.history.push(play(before, move));
     const after = last();
+    tray.update(current.history[0].board, after.board);
     const praise = praiseText(move, mover, before, config);
+    if (praise) cheer(dammie, 'cheer', 900);
     if (!vs) return refresh(praise ? `${praise} ${turnText(after)}` : null);
 
     // Tegen de computer: gaf het kind net iets weg? Dan eerst even vragen.
@@ -330,6 +347,7 @@ function showGame(firstMessage) {
   function offerRetry(gift, praise) {
     game = last();
     view.setGame(game);
+    tray.update(current.history[0].board, game.board);
     view.setInteractive(false);
     showTurn(game);
     undoBtn.disabled = false;
@@ -390,7 +408,14 @@ function showGame(firstMessage) {
     else if (!vs) turnLabel.textContent = `${colorName(status.winner)} wint`;
     else turnLabel.textContent = status.winner === HUMAN ? 'Jij wint' : `${opp.name} wint`;
     say(`${title} ${why}`);
-    if (status.winner && (!vs || status.winner === HUMAN)) playSound('success');
+    // Gewonnen: groot feest. Verloren tegen de computer: Dammie troost.
+    const mood = !status.winner ? 'draw' : !vs || status.winner === HUMAN ? 'win' : 'loss';
+    if (mood === 'win') {
+      playSound('fanfare');
+      confetti({ count: 70 });
+    } else if (mood === 'loss') {
+      playSound('comfort');
+    }
     view.setInteractive(false);
 
     // Tegen de computer: één keer per partij meetellen voor het niveau.
@@ -411,7 +436,7 @@ function showGame(firstMessage) {
       else if (result === 'win') saveComputerWin(vs.level);
       badges = newBadges(before, loadProgress());
     }
-    showResult({ title, why }, { onUndo: undo, config, suggestUp, badges });
+    showResult({ title, why }, { onUndo: undo, config, suggestUp, badges, mood });
   }
 
   refresh(firstMessage);
@@ -457,7 +482,7 @@ function resultTextVs(status, opp) {
     'geen-zetten': 'Je kunt niet meer zetten.',
     'eerste-dam': `${opp.name} had als eerste een dam.`,
   }[status.reason];
-  return { title: `${opp.icon} ${opp.name} wint deze keer.`, why: `${why} Goed geprobeerd!` };
+  return { title: `${opp.icon} ${opp.name} wint deze keer.`, why: `${why} ${FEAST_TEXT.comfort}` };
 }
 
 function closeResult() {
@@ -473,7 +498,9 @@ function playAgain(config, newLevel = null) {
   return startGame({ ...config, vs: { level: loadComputer().level } });
 }
 
-function showResult({ title, why }, { onUndo, config, suggestUp, badges = [] }) {
+// `mood`: 'win' (beker die stuitert, Dammie danst), 'loss' (Dammie troost)
+// of 'draw'.
+function showResult({ title, why }, { onUndo, config, suggestUp, badges = [], mood = 'draw' }) {
   closeResult();
   const leave = (go) => () => {
     closeResult();
@@ -504,10 +531,14 @@ function showResult({ title, why }, { onUndo, config, suggestUp, badges = [] }) 
   const extraSay = [note?.dataset.say, question?.textContent].filter(Boolean).join(' ');
   if (extraSay) speak(extraSay, { queue: true });
   if (note) playSound('badge');
-  const dialog = el('div', { class: 'result', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, [
+  const face = { win: 'big dance', loss: 'big comfort' }[mood] || 'big';
+  const dialog = el('div', { class: `result${mood === 'win' ? ' feast' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, [
     el('div', { class: 'result-card' }, [
-      dammieFace(() => [sentence(title), sentence(why), extraSay].filter(Boolean).join(' '), 'big'),
-      el('h2', { text: title }),
+      mood === 'win' ? el('div', { class: 'trophy', 'aria-hidden': 'true', text: '🏆' }) : null,
+      dammieFace(() => [sentence(title), sentence(why), extraSay].filter(Boolean).join(' '), face),
+      mood === 'loss' ? el('div', { class: 'hug', 'aria-hidden': 'true', text: '🤗' }) : null,
+      // Bij winst stuitert de beker er al boven: niet nog eens in de titel.
+      el('h2', { text: mood === 'win' ? title.replace(/\s*🏆$/, '') : title }),
       el('p', { text: why }),
       note,
       ...(question ? [question] : []),

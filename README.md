@@ -17,9 +17,12 @@ telefoon en laptop, zonder account, reclame of tracking.
 | 5 | Computer-tegenstander: 5 niveaus (Slaapkop t/m Kampioen) die zich aanpassen, uitleg als je iets weggeeft, en mini-partijen na les 4, 8, 13 en 19 | ✅ klaar |
 | 6 | Beloningen: profielen (dier + naam), 16 badges voor beheersing, Prijzenkast, 5 bordthema's, hoek voor ouders met "Bewaar/Laad voortgang" | ✅ klaar |
 | 7 | Spraak en geluid: Dammie zegt alles hardop (Nederlandse stem van het apparaat), tik op Dammie = nog eens horen, zachte geluidjes; per kind aan/uit in de hoek voor ouders | ✅ klaar |
-| 8 | PWA (offline, op het beginscherm) | volgende stap |
+| L1 | Leuker, stap 1 "Feest bij elk succes": sterretjes en sterren die naar de bolletjes vliegen, buitbakje voor geslagen stukken, kroontje bij een dam, feestkaartje na een les, confetti bij winst en troost bij verlies, rijkere zachte geluidjes | ✅ klaar |
+| L2 | Leuker, stap 2 "Dammie leeft" (zie `docs/plan-leuker.md`) | volgende stap |
+| 8 | PWA (offline, op het beginscherm) | na het plan "leuker" |
 
-Zie `docs/briefing.md` voor het volledige plan.
+Zie `docs/briefing.md` voor het volledige plan, en `docs/plan-leuker.md` voor
+het plan om Dammie leuker te maken.
 
 ## Spelen
 

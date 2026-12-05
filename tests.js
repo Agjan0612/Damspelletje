@@ -77,6 +77,7 @@ import {
 } from './badges.js';
 import { chooseMove, giveaway, moveCost, adaptLevel, clampLevel, LEVELS } from './ai.js';
 import { LESSONS } from './lessons.js';
+import { lootCounts, FEAST_TEXT } from './celebrate.js';
 import { MINI_GAMES } from './minigames.js';
 import {
   startExercise,
@@ -2265,7 +2266,10 @@ test('Spraak', 'Dezelfde zin vlak na elkaar klinkt maar één keer, ook om en om
 });
 
 test('Spraak', 'Geluidjes zijn kort en zacht, en er is geen fout-geluid', () => {
-  assertEqual(Object.keys(SOUNDS).sort(), ['badge', 'capture', 'hop', 'king', 'success']);
+  assertEqual(Object.keys(SOUNDS).sort(), [
+    'badge', 'capture', 'comfort', 'fanfare', 'hop', 'king', 'loot', 'sparkle', 'star1', 'star2', 'star3', 'success',
+  ]);
+  for (const name of Object.keys(SOUNDS)) assert(!/fout|wrong|error|bijna/i.test(name), `fout-geluid: ${name}`);
   for (const [name, notes] of Object.entries(SOUNDS)) {
     assert(notes.length > 0, name);
     for (const n of notes) {
@@ -2275,6 +2279,48 @@ test('Spraak', 'Geluidjes zijn kort en zacht, en er is geen fout-geluid', () => 
       assert(['sine', 'triangle'].includes(n.type), `${name}: alleen zachte klanken`);
     }
   }
+});
+
+// ---------------------------------------------------------------------------
+// Feest (celebrate.js)
+// ---------------------------------------------------------------------------
+
+test('Feest', 'Buitbakje telt de geslagen stukken per kleur, ook bij een meerslag', () => {
+  const start = createGame({ size: 10, fen: 'W:W32:B27,17,5' });
+  const moves = legalMoves(start);
+  assertEqual(moves.length, 1, 'één slag');
+  assertEqual(moves[0].captures.length, 2, 'een meerslag van 2');
+  const after = play(start, moves[0]);
+  assertEqual(lootCounts(start.board, start.board), { w: 0, b: 0 }, 'aan het begin leeg');
+  assertEqual(lootCounts(start.board, after.board), { w: 0, b: 2 }, 'wit heeft 2 zwarte stukken buit');
+});
+
+test('Feest', 'Buitbakje: terugzetten maakt het weer leeg, en een dam halen telt niet als buit', () => {
+  // Zoals ui.js: het bakje rekent altijd vanaf de beginstand (history[0]).
+  const history = [createGame({ size: 10, fen: 'W:W32,7:B27,40' })];
+  const take = legalMoves(history[0]).find((m) => m.captures.length === 1);
+  history.push(play(history[0], take));
+  assertEqual(lootCounts(history[0].board, history.at(-1).board), { w: 0, b: 1 });
+  history.pop(); // ↶ terugzetten
+  assertEqual(lootCounts(history[0].board, history.at(-1).board), { w: 0, b: 0 }, 'na terugzetten weer leeg');
+
+  const promo = createGame({ size: 10, fen: 'W:W7:B40' });
+  const up = legalMoves(promo).find((m) => m.promotes);
+  assert(up, 'wit kan dam halen');
+  assertEqual(lootCounts(promo.board, play(promo, up).board), { w: 0, b: 0 }, 'een dam blijft één stuk');
+});
+
+test('Feest', 'Feestteksten zijn goed uit te spreken en jagen het kind niet op', () => {
+  const ok = /^[\p{L}\p{N}\s.,!?:;'()\-–]*$/u;
+  // Geen tijddruk, geen "kom terug", geen "fout": zie de verboden lijst in CLAUDE.md.
+  const pushy = /\b(fout|snel|haast|tijd|seconden|morgen|dagen|kom terug|terugkomen|mis je|verloren)\b/i;
+  for (const t of Object.values(FEAST_TEXT)) {
+    const clean = cleanForSpeech(t);
+    assert(clean.length > 0 && ok.test(clean), `vreemd teken in: ${clean}`);
+    assert(!pushy.test(t), `opjagend of "fout": ${t}`);
+  }
+  // Het feestkaartje laat per ster een "ding" horen: er zijn er 3.
+  for (const n of [1, 2, 3]) assert(SOUNDS[`star${n}`], `star${n} ontbreekt`);
 });
 
 test('Spraak', 'Spraak, geluid en stem per kind: standaard aan/vanzelf, apart in te stellen, mee in de reservekopie', () => {

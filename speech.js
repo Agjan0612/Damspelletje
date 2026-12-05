@@ -203,18 +203,62 @@ function setTalking(on) {
 export const SOUNDS = {
   // Sprongetje van een schijf: een zacht houten tikje.
   hop: [{ at: 0, dur: 0.07, freq: 520, to: 380, type: 'triangle', gain: 0.12 }],
-  // Geslagen stuk gaat van het bord: een plopje.
-  capture: [{ at: 0, dur: 0.12, freq: 300, to: 160, type: 'sine', gain: 0.2 }],
-  // Dam: een belletje.
+  // Slaan: een plopje als het stuk van het bord wipt ...
+  capture: [
+    { at: 0, dur: 0.12, freq: 300, to: 160, type: 'sine', gain: 0.2 },
+    { at: 0.05, dur: 0.14, freq: 420, to: 700, type: 'sine', gain: 0.08 },
+  ],
+  // ... en een klinkje als het in het buitbakje valt.
+  loot: [
+    { at: 0, dur: 0.09, freq: 1175, type: 'triangle', gain: 0.09 },
+    { at: 0.05, dur: 0.16, freq: 1568, type: 'sine', gain: 0.06 },
+  ],
+  // Dam: een belletje met glitters erachteraan.
   king: [
     { at: 0, dur: 0.5, freq: 988, type: 'sine', gain: 0.12 },
     { at: 0.09, dur: 0.6, freq: 1319, type: 'sine', gain: 0.1 },
+    { at: 0.3, dur: 0.12, freq: 1760, type: 'sine', gain: 0.05 },
+    { at: 0.38, dur: 0.12, freq: 1976, type: 'sine', gain: 0.05 },
+    { at: 0.46, dur: 0.2, freq: 1568, type: 'sine', gain: 0.05 },
   ],
-  // Opdracht of partij klaar: een vrolijk loopje omhoog.
+  // Opdracht klaar: een vrolijk loopje omhoog, met een zacht akkoordje.
   success: [
     { at: 0, dur: 0.18, freq: 523, type: 'triangle', gain: 0.14 },
     { at: 0.12, dur: 0.18, freq: 659, type: 'triangle', gain: 0.14 },
-    { at: 0.24, dur: 0.35, freq: 784, type: 'triangle', gain: 0.14 },
+    { at: 0.24, dur: 0.45, freq: 784, type: 'triangle', gain: 0.14 },
+    { at: 0.24, dur: 0.45, freq: 1047, type: 'sine', gain: 0.06 },
+  ],
+  // Sterren komen aan bij het bolletje: een glinstertje.
+  sparkle: [
+    { at: 0, dur: 0.12, freq: 1319, type: 'sine', gain: 0.07 },
+    { at: 0.07, dur: 0.12, freq: 1760, type: 'sine', gain: 0.06 },
+    { at: 0.14, dur: 0.25, freq: 1976, type: 'sine', gain: 0.05 },
+  ],
+  // Feestkaartje: elke ster een "ding", steeds iets hoger.
+  star1: [
+    { at: 0, dur: 0.4, freq: 784, type: 'sine', gain: 0.13 },
+    { at: 0, dur: 0.25, freq: 1568, type: 'sine', gain: 0.04 },
+  ],
+  star2: [
+    { at: 0, dur: 0.4, freq: 988, type: 'sine', gain: 0.13 },
+    { at: 0, dur: 0.25, freq: 1976, type: 'sine', gain: 0.04 },
+  ],
+  star3: [
+    { at: 0, dur: 0.55, freq: 1175, type: 'sine', gain: 0.13 },
+    { at: 0.08, dur: 0.5, freq: 1568, type: 'sine', gain: 0.07 },
+  ],
+  // Partij gewonnen: een klein fanfaretje.
+  fanfare: [
+    { at: 0, dur: 0.14, freq: 523, type: 'triangle', gain: 0.13 },
+    { at: 0.12, dur: 0.14, freq: 523, type: 'triangle', gain: 0.13 },
+    { at: 0.24, dur: 0.14, freq: 659, type: 'triangle', gain: 0.13 },
+    { at: 0.38, dur: 0.55, freq: 784, type: 'triangle', gain: 0.15 },
+    { at: 0.38, dur: 0.55, freq: 1047, type: 'sine', gain: 0.07 },
+  ],
+  // Verloren tegen de computer: twee zachte, warme toontjes (geen "fout").
+  comfort: [
+    { at: 0, dur: 0.35, freq: 392, type: 'sine', gain: 0.1 },
+    { at: 0.22, dur: 0.5, freq: 523, type: 'sine', gain: 0.1 },
   ],
   // Nieuwe badge: een glinstertje.
   badge: [

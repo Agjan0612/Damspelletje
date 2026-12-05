@@ -130,6 +130,7 @@ function showPuzzle(app, nav, theme, index) {
     exercises,
     backLabel: 'Naar de puzzels',
     backIcon: '🧩',
+    loot: true,
     onBack: toTheme,
     isDone: (i) => solvedBefore.has(theme.puzzles[i].id),
     onSolved(i, got, scr) {
