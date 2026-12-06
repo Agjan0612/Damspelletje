@@ -1,7 +1,18 @@
 // Draait dezelfde tests als tests.html, maar dan in de terminal: `npm test`.
+import { readFileSync } from 'node:fs';
 import { runAllTests } from './tests.js';
 
-const { results, info } = runAllTests();
+// Dammie's eigen stem: welke zinnen er zijn en welke ingesproken zijn.
+const readJson = (f) => {
+  try {
+    return JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
+  } catch {
+    return null;
+  }
+};
+const voice = { lines: readJson('./voice/lines.json'), manifest: readJson('./voice/alex/index.json') };
+
+const { results, info } = runAllTests({ voice });
 let group = null;
 for (const r of results) {
   if (r.group !== group) {

@@ -19,7 +19,8 @@ telefoon en laptop, zonder account, reclame of tracking.
 | 7 | Spraak en geluid: Dammie zegt alles hardop (Nederlandse stem van het apparaat), tik op Dammie = nog eens horen, zachte geluidjes; per kind aan/uit in de hoek voor ouders | ✅ klaar |
 | L1 | Leuker, stap 1 "Feest bij elk succes": sterretjes en sterren die naar de bolletjes vliegen, buitbakje voor geslagen stukken, kroontje bij een dam, feestkaartje na een les, confetti bij winst en troost bij verlies, rijkere zachte geluidjes | ✅ klaar |
 | L2 | Leuker, stap 2 "Dammie leeft": groter, 7 gezichtjes (blij, juichen, verbaasd, nadenken, knipoog, trots, troostend), knippert, reageert op het spel, lange zinnen in twee korte ballonnen, "Jij bent aan zet" niet meer steeds hardop, "tok" en knikje bij een gewone zet | ✅ klaar |
-| L3–L5 | Leuker: stem (stap 5), mijn eigen dammetje (stap 3), avonturenpad (stap 4) | volgende stappen |
+| L5 | Leuker, stap 5 "stem": de kinderen kozen uit 11 voorbeelden stem A (Piper-stem "alex", CC0); ruim 1000 zinnen vooraf ingesproken in `voice/alex/` (7 MB, zonder internet), iPad-stem alleen nog voor zinnen met een naam; knikje rustiger (hooguit eens per 4 zetten), toon iPad-stem normaal | ✅ klaar |
+| L3–L4 | Leuker: mijn eigen dammetje (stap 3), avonturenpad (stap 4) | volgende stappen |
 | 8 | PWA (offline, op het beginscherm) | na het plan "leuker" |
 
 Zie `docs/briefing.md` voor het volledige plan, en `docs/plan-leuker.md` voor

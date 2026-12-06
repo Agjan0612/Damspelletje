@@ -22,6 +22,10 @@ Arnout is geen programmeur: leg keuzes kort en in gewone taal uit (Nederlands).
     kiezen en de hoek voor ouders · `speech.js` spraak en geluidjes
     · `celebrate.js` feest bij succes (buitbakje, sterretjes, confetti)
     · `dammie.js` Dammie leeft (gezichtjes, knipperen, knikje, ballonnen)
+    · `voice.js` Dammie's eigen stem (welke zin bij welk bestandje)
+  - `voice/lines.json` alle zinnen · `voice/alex/` de ingesproken mp3'tjes
+    + `index.json` · `tools/voice-lines.mjs` en `tools/make-voice.py`
+    maken die (los draaien, geen build-stap van de app)
   - `style.css` · `tests.js` + `tests.html` (tests)
   - Later: `manifest.json`, `sw.js`.
 - Code in het Engels, commentaar en teksten voor het kind in het Nederlands.
@@ -74,10 +78,13 @@ Arnout is geen programmeur: leg keuzes kort en in gewone taal uit (Nederlands).
 
 ## Stand van zaken (bijwerken aan het eind van elke sessie)
 
-Laatst bijgewerkt: 5 december 2026, na pull request #12 ("Leuker, stap 2:
-Dammie leeft"). Die is samengevoegd in `main`. Het plan
+Laatst bijgewerkt: 5 december 2026, na leuker stap 5 "stem" (branch
+`claude/leuker-stap5-stem`, pull request naar `main`). Het plan
 `docs/plan-leuker.md` is goedgekeurd door Arnout. De kinderen vonden het
-feest van stap 1 "leuk"; daar hoefde niets aan te veranderen.
+feest van stap 1 "leuk". Over stap 2 (Dammie leeft): gezichtjes, "tok" en
+minder praten vonden ze leuk/prettiger; het knikje bij elke zet was te
+onrustig (nu rustiger, zie hieronder). De iPad-stem vonden ze nog steeds
+"raar"; daarom stap 5.
 
 ### Wat er klaar is
 - Fase 0–7, de tussenstap "lievere stem" en leuker stap 1 en 2, allemaal
@@ -93,7 +100,8 @@ feest van stap 1 "leuk"; daar hoefde niets aan te veranderen.
     te kiezen in de hoek voor ouders.
   - Leuker, stap 1 "Feest bij elk succes" (zie hieronder).
   - Leuker, stap 2 "Dammie leeft" (zie hieronder).
-  - 189 tests in Node, allemaal groen. `tests.html` test in de browser
+  - Leuker, stap 5 "stem": Dammie's eigen stem (zie hieronder).
+  - 195 tests in Node, allemaal groen. `tests.html` test in de browser
     ook de echte worker.
 - Online via GitHub Pages: https://agjan0612.github.io/Damspelletje/
   (Pages publiceert vanaf `main`, een paar minuten na het samenvoegen).
@@ -212,7 +220,8 @@ feest van stap 1 "leuk"; daar hoefde niets aan te veranderen.
   - Stemmen met `localService === false` (bijv. Google in Chrome) doen
     NIET mee: dan gaat tekst naar internet.
   - Geen Nederlandse stem: stil, de tekst blijft.
-  - Toon `SPEECH_PITCH` 1,1 (iets hoger), tempo `SPEECH_RATE` 0,9.
+  - Toon `SPEECH_PITCH` 1,0 (1,1 maakte de stem vreemder), tempo
+    `SPEECH_RATE` 0,9.
   - Zelf een stem "maken" met code is afgeraden: klinkt nog robotachtiger.
     Een neurale stem (bijv. Piper) zou vele MB's zijn en kon hier niet
     gedownload worden. De beste winst: "Claire (Verbeterd)" downloaden op
@@ -306,6 +315,59 @@ feest van stap 1 "leuk"; daar hoefde niets aan te veranderen.
   bij de eerste zet of als er ook iets anders te zeggen is.
 - **"tok":** geluid `tok` als een gewone zet landt (board.js), ook bij de
   computer. Bij een slag of dam blijven de bestaande geluiden.
+- **Knikje rustiger** (na feedback van de kinderen): `nodDue` in dammie.js.
+  Knikt bij de eerste gewone zet, daarna hooguit eens per `NOD_EVERY` (4)
+  zetten en nooit binnen `NOD_GAP_MS` (10 s). Kleinere beweging.
+
+### Hoe Dammie's eigen stem werkt (leuker, stap 5)
+- **Keuze:** Arnout en de kinderen luisterden naar 11 Piper-stemmen
+  (Nederlands, Vlaams, uit luisterboeken) en kozen stem A = Piper
+  `nl_NL-alex-medium`, licentie CC0. Zelf inspreken (weg A uit het plan)
+  vond Arnout leuk voor later; nog niet gebouwd.
+- **Vooraf ingesproken:** elke zin is een mp3'tje (mono 32 kbps) in
+  `voice/alex/`, ca. 1085 zinnen, 7,3 MB. Bestandsnaam = eerste 10 tekens
+  van de sha1 van de sleutel; `index.json` = `{ clips: { sleutel: bestand } }`.
+  Sleutel (`voiceKey`) = opgeschoonde zin (`cleanForSpeech`), kleine
+  letters, één spatie. Zinnen knippen met `sentences` uit dammie.js.
+- **Afspelen (speech.js):** Web Audio (de AudioContext van de geluidjes),
+  bestandjes na elkaar met `CLIP_GAP` 0,45 s. Heeft ELKE zin van een tekst
+  een bestandje, dan Dammie's stem; anders zegt de apparaatstem de hele
+  tekst (nooit twee stemmen in één tekst). Lukt laden niet: ook de
+  apparaatstem. Eén rij (`enqueue`) voor beide stemmen: iets nieuws
+  onderbreekt, `queue` wacht. De eerste zin wacht op `index.json`.
+- **Instelling:** `settings.voice` = `''` Dammie's eigen stem (standaard,
+  ook voor bestaande kinderen), `'device'` = vanzelf de beste apparaatstem,
+  of een voiceURI. Keuzelijst in de hoek voor ouders.
+- **Nieuwe of andere tekst? Dan opnieuw inspreken:**
+  1. `node tools/voice-lines.mjs` → `voice/lines.json`. Leest de data
+     (lessen, puzzels, badges, ...) en alle teksten tussen aanhalingstekens
+     in de code. `${...}` wordt ingevuld met wat daar kan staan (`FILL`);
+     stukjes die bij elkaar horen (les N + titel) staan apart. Een
+     sjabloon in een sjabloon leest hij niet: zet die zinnen er met de hand
+     bij (zoals "… denkt na").
+  2. `python3 tools/make-voice.py pad/naar/nl_NL-alex-medium.onnx`
+     (`pip install piper-tts`, Piper ≥ 1.5). Maakt alleen nieuwe zinnen,
+     gooit oude weg. Het model (63 MB) gaat NOOIT in git.
+  - Het model staat op huggingface.co (rhasspy/piper-voices,
+    nl/nl_NL/alex/medium). Daarvoor is de omgeving "Damspelletje" gemaakt
+    (huggingface.co en `us.aws.cdn.hf.co` toegestaan). Deze sessie kon daar
+    zelf niet heen; een hulpsessie in die omgeving deed het inspreken en
+    pushte alleen de mp3'tjes. Start de volgende keer zelf een sessie in
+    de omgeving "Damspelletje".
+  - Een test (groep "Stem") faalt als een vaste tekst geen bestandje heeft,
+    of als `lines.json` en `index.json` niet bij elkaar passen. Daarvoor
+    geven `run-tests.js` en `tests.html` beide lijsten mee aan
+    `runAllTests({ voice })`.
+- **Gecontroleerd in de browser:** de app doorgespeeld met een nep-
+  `speechSynthesis` die bijhoudt wat de apparaatstem nog zegt: alleen
+  zinnen met een zelfgetypte naam.
+- **Filmpje mét geluid:** in Playwright `AudioBufferSourceNode.start`
+  aftappen (via een eigen `decodeAudioData`/`Response.arrayBuffer`
+  koppel je buffer aan bestand) en de tijd loggen; daarna de mp3'tjes met
+  ffmpeg (`adelay` + `amix normalize=0`) onder de opname plakken.
+- **Let op:** de stem praat vlot (zo klonk ook het voorbeeld dat ze
+  kozen). Te snel voor de kinderen? Dan `LENGTH_SCALE` in make-voice.py
+  omhoog (bijv. 1,25) en alles opnieuw inspreken (bestandjes eerst weg).
 
 ### Wat de tests bewaken (zie `tests.js`)
 - Bij elke opdracht en puzzel:
@@ -340,6 +402,11 @@ feest van stap 1 "leuk"; daar hoefde niets aan te veranderen.
   niet herhalen, geluidjes kort en zacht, spraak en geluid per kind.
 - Feest: buitbakje telt goed (meerslag, terugzetten, dam is geen buit),
   feestteksten goed uit te spreken en niet opjagend, sterren-geluidjes.
+- Stem: elke vaste tekst (lessen, puzzels, badges, feest, aan zet, ...)
+  heeft Dammie's eigen stem; lijst en bestandjes passen bij elkaar; een
+  ontbrekende zin = apparaatstem voor de hele tekst; ouder kan
+  apparaatstem kiezen; toon 1,0.
+- Knikje: niet bij elke zet (hooguit eens per 4 zetten en 10 s).
 - Dammie: 7 gezichtjes in de tekening (met ogen om te knipperen),
   elke gebeurtenis het goede gezichtje, ballonnen splitsen zonder dat er
   tekst wegvalt, elke vaste tekst in hooguit 2 ballonnen van ≤ 90 tekens.
@@ -408,18 +475,20 @@ feest van stap 1 "leuk"; daar hoefde niets aan te veranderen.
 ### Startlijstje voor een nieuwe sessie
 1. Lees deze CLAUDE.md, de README en de delen van `docs/briefing.md` die bij
    de volgende stap horen.
-2. Draai `npm test`: er moeten 189 tests groen zijn.
+2. Draai `npm test`: er moeten 195 tests groen zijn.
 3. Maak een eigen branch vanaf de nieuwste `main`.
 4. Leg eerst een kort plan voor (in gewone taal, met een advies bij keuzes)
    en wacht op akkoord.
 
-### Afgesproken volgende stap: leuker, stap 5 "stem"
-- **Eerst:** vraag Arnout wat de kinderen van de levende Dammie vonden
-  (gezichtjes, knikje, "tok", minder praten). Komen daar punten uit, los
-  die dan eerst op.
-- **Bron:** `docs/plan-leuker.md`, stap 5 (en de volgorde in §4).
-- Daarna volgens het plan: mijn eigen dammetje (stap 3), avonturenpad
-  (stap 4), en pas dan fase 8 (PWA).
+### Afgesproken volgende stap: leuker, stap 3 "mijn eigen dammetje"
+- **Eerst:** vraag Arnout wat de kinderen van Dammie's nieuwe stem en het
+  rustigere knikje vonden (te snel? fijn?). Komen daar punten uit, los die
+  dan eerst op (sneller/trager: zie "Let op" bij de stem).
+- **Bron:** `docs/plan-leuker.md`, stap 3 (en de volgorde in §4).
+- Daarna: avonturenpad (stap 4), en pas dan fase 8 (PWA).
+- Zelf inspreken (weg A, opnamescherm in de hoek voor ouders) wil Arnout
+  misschien later.
+- Nieuwe teksten (stap 3/4) moeten ook ingesproken worden (zie de stem).
 - Eerst steeds een plan voorleggen.
 
 ### Later: fase 8, PWA
@@ -429,7 +498,9 @@ feest van stap 1 "leuk"; daar hoefde niets aan te veranderen.
   - `manifest.json` (naam, iconen 192 en 512, `start_url`,
     `display: "standalone"`);
   - `sw.js`: service worker die alle bestanden bewaart, zodat de app
-    offline werkt; bij een nieuwe versie netjes verversen;
+    offline werkt; bij een nieuwe versie netjes verversen; ook de 7 MB
+    aan stembestandjes in `voice/alex/` (of die pas bewaren als ze
+    gebruikt worden);
   - in de hoek voor ouders de tip "zet Dammie op het beginscherm"
     (Safari → Deel → Zet op beginscherm);
   - iconen zelf maken (geen externe bestanden of lettertypes).

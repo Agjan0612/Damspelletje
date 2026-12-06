@@ -151,7 +151,8 @@ function normalizeProfile(p) {
 }
 
 // Spraak en geluid: standaard aan. Alleen een echte `false` zet iets uit.
-// `voice` = de stem die een ouder koos (voiceURI); '' = vanzelf de beste.
+// `voice` = '' (Dammie's eigen stem, voice.js), 'device' (vanzelf de beste stem van
+// het apparaat) of de voiceURI van een stem van het apparaat die een ouder koos.
 // Staat die stem niet op dit apparaat, dan kiest speech.js zelf.
 export const DEFAULT_SETTINGS = Object.freeze({ speech: true, sound: true, voice: '' });
 

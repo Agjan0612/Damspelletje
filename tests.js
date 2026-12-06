@@ -60,7 +60,9 @@ import {
   ANIMALS,
   loadSettings,
 } from './storage.js';
-import { cleanForSpeech, chooseVoice, dutchVoices, voiceId, voiceLabel, isRobotVoice, isRepeat, REPEAT_MS, SOUNDS } from './speech.js';
+import { cleanForSpeech, chooseVoice, dutchVoices, voiceId, voiceLabel, isRobotVoice, isRepeat, REPEAT_MS, SOUNDS, speak, resetSpeechForTests, SPEECH_PITCH } from './speech.js';
+import { voiceKey, clipsFor, setVoiceManifest, DAMMIE_VOICE_DIR } from './voice.js';
+import { turnText as turnTextFor } from './shared.js';
 import {
   BADGES,
   badgeById,
@@ -78,7 +80,7 @@ import {
 import { chooseMove, giveaway, moveCost, adaptLevel, clampLevel, LEVELS } from './ai.js';
 import { LESSONS } from './lessons.js';
 import { lootCounts, FEAST_TEXT } from './celebrate.js';
-import { MOODS, REACTIONS, moodFor, splitBalloons, sentences, nowYou, BALLOON_MAX, DAMMIE_SVG } from './dammie.js';
+import { MOODS, REACTIONS, moodFor, splitBalloons, sentences, nowYou, BALLOON_MAX, DAMMIE_SVG, nodDue, NOD_EVERY, NOD_GAP_MS } from './dammie.js';
 import { MINI_GAMES } from './minigames.js';
 import {
   startExercise,
@@ -2388,6 +2390,26 @@ test('Dammie', 'Dammie reageert op het spel met het goede gezichtje', () => {
   assert(!MOODS.some((m) => /angry|sad|boos/.test(m)));
 });
 
+test('Dammie', 'Dammie knikt niet bij elke zet: hooguit eens per 4 zetten en 10 s', () => {
+  // Kinderen vonden het knikje bij elke zet onrustig.
+  assert(NOD_EVERY >= 3 && NOD_GAP_MS >= 8000);
+  // Een partij met elke 2 s een gewone zet, 60 zetten lang.
+  const memo = {};
+  const nods = [];
+  for (let i = 0; i < 60; i++) if (nodDue(memo, i * 2000)) nods.push(i);
+  assertEqual(nods[0], 0, 'bij de eerste zet knikt hij wel (hij kijkt mee)');
+  for (let k = 1; k < nods.length; k++) {
+    assert(nods[k] - nods[k - 1] >= NOD_EVERY, 'niet vaker dan eens per 4 zetten');
+    assert((nods[k] - nods[k - 1]) * 2000 >= NOD_GAP_MS, 'niet binnen 10 s');
+  }
+  assert(nods.length >= 5 && nods.length <= 12, `af en toe wel (${nods.length}x)`);
+  // Langzaam spelen (elke 20 s): dan knikt hij eens per 4 zetten.
+  const slow = {};
+  const slowNods = [];
+  for (let i = 0; i < 12; i++) if (nodDue(slow, i * 20000)) slowNods.push(i);
+  assertEqual(slowNods.join(','), '0,4,8');
+});
+
 test('Dammie', 'Lange teksten worden twee korte ballonnen: eerst de uitleg, dan de opdracht', () => {
   assertEqual(splitBalloons('Goed zo!'), ['Goed zo!']);
   assertEqual(splitBalloons(''), []);
@@ -2415,7 +2437,125 @@ test('Dammie', 'Elke vaste tekst past in hooguit twee korte ballonnen', () => {
 // Uitvoeren
 // ---------------------------------------------------------------------------
 
-export function runAllTests() {
+// Dammie's eigen stem: de lijsten (voice/lines.json en voice/alex/index.json)
+// geeft het testprogramma mee, want inlezen gaat in Node anders dan in de
+// browser (run-tests.js en tests.html).
+let VOICE = { lines: null, manifest: null };
+
+// ---------------------------------------------------------------------------
+// Dammie's eigen stem (voice.js)
+// ---------------------------------------------------------------------------
+
+const FAKE_MANIFEST = { clips: { 'goed zo!': 'a.mp3', 'jij bent aan zet.': 'b.mp3' } };
+
+test('Stem', 'Een tekst krijgt de bestandjes van zijn zinnen, of niets als er één ontbreekt', () => {
+  assertEqual(voiceKey('  Goed   ZO! '), 'goed zo!');
+  assertEqual(clipsFor('Goed zo! Jij bent aan zet.', FAKE_MANIFEST).join(','), `${DAMMIE_VOICE_DIR}a.mp3,${DAMMIE_VOICE_DIR}b.mp3`);
+  assertEqual(clipsFor('goed zo!', FAKE_MANIFEST).length, 1, 'hoofdletters maken niet uit');
+  assertEqual(clipsFor('Goed zo! Sam is aan zet.', FAKE_MANIFEST), null, 'één zin onbekend: dan de stem van het apparaat');
+  assertEqual(clipsFor('', FAKE_MANIFEST), null);
+  assertEqual(clipsFor('Goed zo!', null), null, 'nog geen lijst geladen');
+});
+
+// Speelt speak() met nep-spraak en nep-geluid, en zegt wat er gebeurde.
+function speakWith(manifest, text, settings = {}) {
+  const saved = {};
+  const names = ['AudioContext', 'fetch', 'speechSynthesis', 'SpeechSynthesisUtterance'];
+  for (const n of names) saved[n] = Object.getOwnPropertyDescriptor(globalThis, n);
+  const said = [];
+  const fetched = [];
+  const set = (n, value) => Object.defineProperty(globalThis, n, { value, configurable: true, writable: true });
+  set('AudioContext', class {
+    constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
+    resume() { return Promise.resolve(); }
+  });
+  set('fetch', (url) => { fetched.push(url); return new Promise(() => {}); });
+  set('speechSynthesis', {
+    getVoices: () => [{ name: 'Claire', lang: 'nl-NL', voiceURI: 'claire', localService: true }],
+    speak: (u) => said.push(u),
+    cancel: () => {},
+  });
+  set('SpeechSynthesisUtterance', class { constructor(t) { this.text = t; } });
+  resetSpeechForTests();
+  setVoiceManifest(manifest);
+  try {
+    return withStore({}, () => {
+      if (Object.keys(settings).length) {
+        const p = addProfile({ animal: 'vos' });
+        updateProfile(p.id, { settings });
+      }
+      const ok = speak(text, { force: true });
+      return { ok, said: said.map((u) => u.text), pitch: said[0]?.pitch, fetched };
+    });
+  } finally {
+    resetSpeechForTests();
+    setVoiceManifest(null);
+    for (const n of names) {
+      if (saved[n]) Object.defineProperty(globalThis, n, saved[n]);
+      else delete globalThis[n];
+    }
+  }
+}
+
+test('Stem', 'Dammie praat met zijn eigen stem als alle zinnen ingesproken zijn', () => {
+  const r = speakWith(FAKE_MANIFEST, '⭐ Goed zo! Jij bent aan zet.');
+  assert(r.ok);
+  assertEqual(r.said.length, 0, 'de stem van het apparaat zegt niets');
+  assertEqual(r.fetched.join(','), `${DAMMIE_VOICE_DIR}a.mp3,${DAMMIE_VOICE_DIR}b.mp3`);
+});
+
+test('Stem', 'Ontbreekt er een zin, dan zegt de stem van het apparaat de hele tekst', () => {
+  const r = speakWith(FAKE_MANIFEST, 'Goed zo! Sam is aan zet.');
+  assert(r.ok);
+  assertEqual(r.fetched.length, 0, 'geen halve tekst met Dammie\'s stem');
+  assertEqual(r.said.join('|'), 'Goed zo! Sam is aan zet.');
+  assertEqual(r.pitch, 1, 'normale toon: een hogere toon klonk vreemder');
+  assertEqual(SPEECH_PITCH, 1);
+});
+
+test('Stem', 'Een ouder kan per kind de stem van het apparaat kiezen', () => {
+  const r = speakWith(FAKE_MANIFEST, 'Goed zo!', { voice: 'device' });
+  assertEqual(r.fetched.length, 0);
+  assertEqual(r.said.join('|'), 'Goed zo!');
+});
+
+// Teksten die Dammie in elke partij of les vaak zegt.
+function everydayTexts() {
+  const out = [];
+  for (const size of [6, 8, 10]) {
+    for (const fen of size === 6 ? ['W:W16,17:B1,2', 'B:W16,17:B1,2'] : size === 8 ? ['W:W32:B1', 'B:W32:B1'] : ['W:W46:B1', 'B:W46:B1']) {
+      const g = game(fen, size);
+      out.push(turnTextFor(g), turnTextFor(g, { you: true }));
+    }
+  }
+  out.push(
+    'Tik op een groene stip.',
+    'Een dam mag ver vliegen! Tik op een groene stip.',
+    'Daar mag hij niet heen. Kies een groene stip.',
+    'Tik eerst op een witte schijf.',
+    'Wit, je moet slaan! Kijk naar de oranje ring.',
+    'Je moet slaan! Je kunt 2 stukken slaan.',
+    'Deze schijf kan niet slaan. Kijk naar de oranje ring!',
+  );
+  for (const t of Object.values(FEAST_TEXT)) if (typeof t === 'string') out.push(t);
+  return out;
+}
+
+test('Stem', 'Elke vaste tekst van lessen, puzzels, badges en het spel heeft Dammie\'s eigen stem', () => {
+  const { lines, manifest } = VOICE;
+  assert(lines && manifest, 'voice/lines.json en voice/alex/index.json konden niet gelezen worden');
+  const texts = [...allSpokenTexts(), ...everydayTexts()];
+  for (const l of LESSONS) for (const ex of l.exercises) texts.push(nowYou(ex.text));
+  const missing = texts.filter((t) => cleanForSpeech(t) && !clipsFor(cleanForSpeech(t), manifest));
+  assert(!missing.length, `nog niet ingesproken (draai tools/voice-lines.mjs en tools/make-voice.py): ${missing.slice(0, 5).join(' | ')}`);
+  // De lijst en de bestandjes horen bij elkaar.
+  for (const key of Object.keys(lines)) assert(typeof manifest.clips[key] === 'string', `geen bestandje voor: ${key}`);
+  for (const f of Object.values(manifest.clips)) assert(/^[0-9a-f]{10}\.mp3$/.test(f), `rare bestandsnaam: ${f}`);
+  info.push(`Dammie's eigen stem: ${Object.keys(manifest.clips).length} ingesproken zinnen.`);
+});
+
+export function runAllTests({ voice } = {}) {
+  if (voice) VOICE = voice;
   info.length = 0;
   const results = [];
   for (const t of tests) {
