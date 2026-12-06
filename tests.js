@@ -62,7 +62,7 @@ import {
 } from './storage.js';
 import { cleanForSpeech, chooseVoice, dutchVoices, voiceId, voiceLabel, isRobotVoice, isRepeat, REPEAT_MS, SOUNDS, speak, resetSpeechForTests, SPEECH_PITCH } from './speech.js';
 import { voiceKey, clipsFor, setVoiceManifest, DAMMIE_VOICE_DIR } from './voice.js';
-import { turnText as turnTextFor } from './shared.js';
+import { turnText as turnTextFor, sentence } from './shared.js';
 import {
   BADGES,
   badgeById,
@@ -2538,6 +2538,10 @@ function everydayTexts() {
     'Deze schijf kan niet slaan. Kijk naar de oranje ring!',
   );
   for (const t of Object.values(FEAST_TEXT)) if (typeof t === 'string') out.push(t);
+  // Kaartjes zetten een punt achter een titel ("Slaan" → "Slaan.").
+  for (const l of LESSONS) out.push(sentence(l.title));
+  for (const b of BADGES) out.push(sentence(b.title));
+  for (const t of THEMES) out.push(sentence(t.title));
   return out;
 }
 

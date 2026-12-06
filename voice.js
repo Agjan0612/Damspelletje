@@ -40,15 +40,39 @@ export function voiceSentences(clean) {
   return sentences(clean);
 }
 
+// Om op te zoeken telt een leesteken aan het eind niet mee: kaartjes zetten
+// een punt achter een titel ("Slaan" → "Slaan."), en dat is dezelfde zin.
+export function lookupKey(sentence) {
+  return voiceKey(sentence).replace(/[\s.!?…:;,]+$/u, '');
+}
+
+// Per lijst één keer: zoeksleutel → bestand.
+const lookups = new WeakMap();
+function lookupOf(manifest) {
+  let map = lookups.get(manifest);
+  if (!map) {
+    map = new Map();
+    for (const [key, file] of Object.entries(manifest.clips)) {
+      if (typeof file !== 'string') continue;
+      const k = lookupKey(key);
+      // Zelfde zin met en zonder leesteken: de exacte versie gaat voor.
+      if (!map.has(k) || key === k) map.set(k, file);
+    }
+    lookups.set(manifest, map);
+  }
+  return map;
+}
+
 // Bestandjes voor deze (opgeschoonde) tekst, of null als er één ontbreekt.
 export function clipsFor(clean, manifest) {
   const clips = manifest?.clips;
   if (!clips) return null;
   const parts = voiceSentences(clean);
   if (!parts.length) return null;
+  const exact = lookupOf(manifest);
   const files = [];
   for (const s of parts) {
-    const f = clips[voiceKey(s)];
+    const f = typeof clips[voiceKey(s)] === 'string' ? clips[voiceKey(s)] : exact.get(lookupKey(s));
     if (typeof f !== 'string') return null;
     files.push(DAMMIE_VOICE_DIR + f);
   }
