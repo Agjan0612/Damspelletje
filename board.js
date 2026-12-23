@@ -16,13 +16,22 @@ const CROWN_MS = 750;     // kroontje valt op de nieuwe dam
 const DRAG_START_PX = 8;  // zoveel moet je schuiven voordat het "slepen" is
 
 const CROWN_SVG =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>';
+  '<svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>';
+
+// Gezichtje op een schijf (alleen op het eiland, zie island.css). Ogen open
+// (klasse 'awake') = deze schijf doet mee; geslagen = een verbaasd mondje.
+const FACE_SVG =
+  '<svg class="face" viewBox="0 0 100 86" aria-hidden="true"><g class="shut" fill="none" stroke="var(--ink)" stroke-width="6" stroke-linecap="round"><path d="M20 40q10 9 20 0M60 40q10 9 20 0"/></g>'
+  + '<g class="open" fill="var(--ink)"><ellipse cx="30" cy="38" rx="10" ry="12"/><ellipse cx="70" cy="38" rx="10" ry="12"/><g fill="var(--pupil)"><circle cx="32" cy="35" r="4.6"/><circle cx="72" cy="35" r="4.6"/></g></g>'
+  + '<path class="smile" d="M39 57q11 11 22 0" fill="none" stroke="var(--ink)" stroke-width="6" stroke-linecap="round"/><ellipse class="oh" cx="50" cy="62" rx="7" ry="8" fill="var(--ink)"/></svg>';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // `lootTarget(color, extra)` (optioneel): waar een geslagen stuk van die kleur
 // heen vliegt (het buitbakje, zie celebrate.js). Zonder bakje vervaagt het.
-export function createBoardView(container, { onMove = () => {}, onFeedback = () => {}, lootTarget = null } = {}) {
+// `awake`: welke schijven hun ogen open hebben: 'movable' = die mogen zetten,
+// 'all' = alle schijven van wie aan zet is (lessen en puzzels: niets verklappen).
+export function createBoardView(container, { onMove = () => {}, onFeedback = () => {}, lootTarget = null, awake = 'movable' } = {}) {
   const el = document.createElement('div');
   el.className = 'board';
   el.setAttribute('role', 'grid');
@@ -82,7 +91,7 @@ export function createBoardView(container, { onMove = () => {}, onFeedback = () 
   function makePiece(piece, sq) {
     const p = document.createElement('div');
     p.className = `piece ${colorOf(piece) === 'w' ? 'white' : 'black'}${isKing(piece) ? ' king' : ''}`;
-    p.innerHTML = `<div class="disc">${CROWN_SVG}</div>`;
+    p.innerHTML = `<div class="disc">${CROWN_SVG}${FACE_SVG}</div>`;
     placePiece(p, sq);
     return p;
   }
@@ -115,6 +124,7 @@ export function createBoardView(container, { onMove = () => {}, onFeedback = () 
     for (let sq = 1; sq < pieceEls.length; sq++) {
       const p = pieceEls[sq];
       if (!p) continue;
+      p.classList.toggle('awake', !!h && (awake === 'all' ? colorOf(game.board[sq]) === game.turn : h.movable.includes(sq)));
       p.classList.toggle('selected', !!h && h.selected === sq);
       p.classList.toggle('must', !!h && showMust && h.mustCapture.includes(sq) && h.selected !== sq);
       p.classList.toggle('hint-glow', deco.glow.includes(sq) && !(h && h.selected === sq));

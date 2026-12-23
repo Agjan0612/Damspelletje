@@ -428,13 +428,14 @@ function speechSection(profiles) {
       el('span', { class: 'kid-name', text: `${animalIcon(p)} ${p.name || animalById(p.animal)?.name || 'nog geen dier'}` }),
       toggle(p, 'speech', '🗣️', 'Spraak'),
       toggle(p, 'sound', '🔔', 'Geluid'),
+      toggle(p, 'animals', '🐒', 'Dieren'),
       voicePicker(p),
     ]),
   );
 
   return el('section', { class: 'parents-card' }, [
-    el('h2', { text: 'Spraak en geluid' }),
-    el('p', { text: 'Dammie zegt alles ook hardop, en er zijn zachte geluidjes bij een zet. Per kind kun je ze uitzetten en een stem kiezen. Alles blijft ook gewoon op het scherm staan.' }),
+    el('h2', { text: 'Spraak, geluid en dieren' }),
+    el('p', { text: 'Dammie zegt alles ook hardop, en er zijn zachte geluidjes bij een zet. Per kind kun je ze uitzetten en een stem kiezen. Alles blijft ook gewoon op het scherm staan. Op het eiland komen af en toe dieren langs; leiden ze te veel af, zet ze dan uit.' }),
     note,
     el('div', { class: 'parents-buttons' }, [
       el('button', {

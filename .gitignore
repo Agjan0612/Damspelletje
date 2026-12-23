@@ -1,2 +1,7 @@
 node_modules/
 .DS_Store
+
+# 3D-plaatjes: tussenresultaten en Blender-omgeving (tools/eiland)
+tools/eiland/out/
+tools/eiland/.venv/
+__pycache__/

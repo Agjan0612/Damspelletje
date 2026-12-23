@@ -37,6 +37,7 @@ import {
 import { newBadges } from './badges.js';
 import { applyBoardTheme, badgeNote, showTrophies } from './rewards-ui.js';
 import { showWhoPlays, showProfileEditor, openParents } from './profiles-ui.js';
+import { mountIsland, preloadIsland } from './island.js';
 import { createLootTray, confetti, cheer, FEAST_TEXT } from './celebrate.js';
 
 const MIN_CELL_PX = 40; // kleinere vakjes zijn te priegelig voor kleine vingers
@@ -282,6 +283,8 @@ function showGame(firstMessage) {
   const side = el('div', { class: 'side' }, [bar, dammie, tray.element, actions]);
   const screen = el('main', { class: `screen game has-loot size-${game.size}` }, [side, boardWrap]);
   app.replaceChildren(screen);
+  const island = mountIsland(screen, { mode: 'free' });
+  island.setSize(game.size);
 
   let thinking = false; // de computer is aan het nadenken
 
@@ -587,6 +590,7 @@ window.addEventListener('resize', () => {
 function boot() {
   installAudioUnlock();
   applyBoardTheme();
+  preloadIsland();
   if (listProfiles().length > 1) return showWhoPlays(app, nav);
   return showStart();
 }
