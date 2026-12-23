@@ -480,7 +480,15 @@ onrustig (nu rustiger, zie hieronder). De iPad-stem vonden ze nog steeds
 4. Leg eerst een kort plan voor (in gewone taal, met een advies bij keuzes)
    en wacht op akkoord.
 
-### Afgesproken volgende stap: leuker, stap 3 "mijn eigen dammetje"
+### Afgesproken volgende stap: Dammies eiland (3D)
+- **Bron:** `docs/plan-eiland.md`. Arnout koos op 23 december 2026 voor het
+  eiland, met een licht schuin bord en Dammie met armen en benen, en wil dat
+  het leeft (haai, vissen, aapjes, krab, golven). Dit vervangt de keuze voor
+  het platte bord onder "Uiterlijk". Nog steeds geen 3D-bibliotheek: de
+  plaatjes worden vooraf gemaakt met `tools/eiland/`.
+- Speelbare proef: `proef/eiland/`. In de app zelf is nog niets veranderd.
+
+### Daarna: leuker, stap 3 "mijn eigen dammetje"
 - **Eerst:** vraag Arnout wat de kinderen van Dammie's nieuwe stem en het
   rustigere knikje vonden (te snel? fijn?). Komen daar punten uit, los die
   dan eerst op (sneller/trager: zie "Let op" bij de stem).
