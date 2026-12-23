@@ -1,6 +1,7 @@
 // Speelbare proef: hetzelfde damspel in drie vooraf gerenderde 3D-werelden.
 import { createGame, legalMoves, play, gameStatus, getGeometry, colorOf, isKing } from '../../rules.js';
 import { chooseMove } from '../../ai.js';
+import { createLife } from './leven.js';
 import { tap, emptySelection, highlights } from '../../input.js';
 
 const $ = (id) => document.getElementById(id);
@@ -9,10 +10,9 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms) => new Promise((r) => setTimeout(r, calm ? Math.min(ms, 60) : ms));
 // buit = waar geslagen schijven heen vliegen (bordmaat, midden = 0,0)
 const WORLDS = {
-  eiland: { name: 'Eiland', sea: '#1391cf', buit: [-5.6, -3.6], spark: ['#ffffff', '#fff3b0', '#9df3e0'], hi: 'Welkom op mijn eiland! Jij bent wit.', take: 'Hop, de schatkist in!' },
-  hout: { name: 'Speeltafel', sea: '#e3c49a', buit: [6.6, -3.2], spark: ['#ffe2a0', '#ffffff', '#f0b060'], hi: 'Gezellig, een potje dammen! Jij bent wit.', take: 'Ja! Die is voor jou.' },
-  ruimte: { name: 'Ruimte', sea: '#150c48', buit: [-6.4, -3.0], spark: ['#7df0ff', '#ff9adf', '#ffffff'], hi: 'Drie, twee, één, dammen! Jij bent wit.', take: 'Zoef, de raket in!' },
+  eiland: { name: 'Eiland', sea: '#1391cf', buit: [5.75, -3.3], spark: ['#ffffff', '#fff3b0', '#9df3e0'], hi: 'Welkom op mijn eiland! Jij bent wit.', take: 'Hop, de schatkist in!' },
 };
+let variant = 'l', talkUntil = 0; const BUIT = { l: [5.75, -3.3], p: [3.3, -5.55] };
 let world = 'eiland', game, sel, busy = false, u = 80, cx = 0, cy = 0, els = {}, run = 0, fxOn = true;
 const stage = $('stage'), pieces = $('pieces'), hits = $('hits'), dam = $('dam'), say = $('say');
 
@@ -42,23 +42,26 @@ function mark() {
   for (const b of hits.children) b.classList.toggle('t', h.targets.includes(Number(b.dataset.s)));
 }
 let moodT;
-function mood(m, text, ms) { clearTimeout(moodT); dam.dataset.m = m; dam.className = m; if (text) say.textContent = text; if (ms) moodT = setTimeout(() => mood('happy'), ms); placeSay(); }
+function mood(m, text, ms) { clearTimeout(moodT); dam.dataset.m = m; dam.className = m; if (text) { say.textContent = text; talkUntil = performance.now() + 1400 + text.length * 45; } if (ms) moodT = setTimeout(() => mood('happy'), ms); placeSay(); }
 
 function layout() {
-  const w = stage.clientWidth, vh = innerHeight, tall = w < 760, hh = $('seg').closest('header').offsetHeight;
+  const w = stage.clientWidth, vh = innerHeight, tall = w < 760, hh = $('bar').offsetHeight;
   let h;
   if (tall) { u = Math.min(w / 9.5, Math.max(vh - hh, 440) / 12.2); h = u * 12.2; cy = u * 4.75; } else {
-    h = Math.max(Math.min(vh - hh, 900), 520, w * .46); u = Math.max(Math.min(h / 9.7, w / 12.6), w / 21, h / 15); cy = h / 2 - u * .1;
+h = Math.max(Math.min(vh - hh, 900), 520, w * .46); u = Math.max(Math.min(h / 9.7, w / 12.6), w / 21, h / 15);
+    if (w / (vh - hh) < 1.12) { u = w / 12.6; h = Math.min(Math.max(vh - hh, u * 12.4), u * 15); } // staand: niet hoger dan het plaatje
+    cy = h / 2 - (w / h > 1.12 ? u * .1 : 0);
   }
   stage.style.height = `${h}px`; stage.classList.toggle('tall', tall); stage.style.setProperty('--u', `${u}px`);
   cx = tall ? w / 2 : Math.min(w / 2 + Math.max(0, (21 * u - w) / 2), w / 2 + u * .9, w - 4.95 * u);
+  const v = w / h > 1.12 ? 'l' : 'p'; if (v !== variant || !$('plate').getAttribute('src')) { variant = v; $('plate').src = `img/eiland-${v}.webp`; }
   Object.assign($('plate').style, { width: `${21 * u}px`, height: `${15 * u}px`, left: `${cx - 10.5 * u}px`, top: `${cy - 7.5 * u}px` });
   for (const b of hits.children) { const [x, y] = xy(Number(b.dataset.s)); Object.assign(b.style, { left: `${x - u / 2}px`, top: `${y - u * COS / 2}px`, width: `${u}px`, height: `${u * COS}px` }); }
   const dw = tall ? u * 3.3 : Math.min(cx - 4.5 * u, u * 3.5), dl = tall ? 4 : (cx - 4.65 * u - dw) / 2, dt = tall ? h - dw - 4 : cy - dw * .42;
   Object.assign(dam.style, { width: `${dw}px`, height: `${dw}px`, left: `${dl}px`, top: `${dt}px` });
   layout.d = { dw, dl, dt, tall, w, h };
   for (const [s, d] of Object.entries(els)) put(d, ...xy(Number(s)));
-  const c = $('fx'), r = Math.min(devicePixelRatio || 1, 2); c.width = w * r; c.height = h * r; ctx.setTransform(r, 0, 0, r, 0, 0); placeSay();
+  const c = $('fx'), r = Math.min(devicePixelRatio || 1, 2); c.width = w * r; c.height = h * r; ctx.setTransform(r, 0, 0, r, 0, 0); life.layout({ cx, cy, u, w, h }, variant); placeSay();
 }
 function placeSay() {
   const d = layout.d; if (!d) return;
@@ -77,7 +80,7 @@ async function animate(m) {
   d.classList.remove('go'); up.style.transition = '';
   await Promise.all(m.captures.map(async (s, i) => {
     const e = els[s]; e.classList.add('hit', 'awake', 'go'); await wait(120 + i * 150);
-    const [x0, y0] = e._, W = WORLDS[world].buit, x1 = cx + W[0] * u, y1 = cy - W[1] * u * COS; e.querySelector('.sh').style.opacity = 0;
+    const [x0, y0] = e._, W = BUIT[variant], x1 = cx + W[0] * u, y1 = cy - W[1] * u * COS; e.querySelector('.sh').style.opacity = 0;
     e.querySelector('.up').style.transition = 'none'; burst(x0, y0, 14);
     await tween(620, (k) => { const q = k * k * (3 - 2 * k); e.style.transform = `translate(${x0 + (x1 - x0) * q}px,${y0 + (y1 - y0) * q - Math.sin(Math.PI * k) * u * 2.2}px) rotate(${k * 300}deg) scale(${1 - k * .5})`; e.style.zIndex = 950; });
     e.remove(); burst(x1, y1, 16);
@@ -111,43 +114,32 @@ function onTap(s) {
 const look = (d, x, y) => { const l = Math.hypot(x, y) || 1, e = d?.querySelector('.eye'); if (e) e.style.transform = `translate(${x / l * 4 - 2}px,${y / l * 5}px)`; };
 stage.addEventListener('pointermove', (e) => { const r = stage.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; for (const d of pieces.children) if (d._ && d.classList.contains('awake')) look(d, x - d._[0], y - d._[1]); const D = layout.d, a = x - D.dl - D.dw / 2, b = y - D.dt - D.dw / 2, l = Math.hypot(a, b) || 1; $('dp').style.transform = `translate(${a / l * 4 - 2}px,${b / l * 4 + 2}px)`; });
 
+// leven op het eiland: stil als het kind een schijf vast heeft, er iets beweegt of Dammie praat
+const life = createLife({ seaCanvas: $('sea'), canvas: $('life'), calm, isQuiet: () => sel?.from != null || busy || performance.now() < talkUntil });
+stage.addEventListener('click', (e) => { if (e.target.closest('button')) return; const r = stage.getBoundingClientRect(); life.tap(e.clientX - r.left, e.clientY - r.top); });
+for (const b of $('bar').querySelectorAll('[data-a]')) b.onclick = () => { sel = emptySelection(); mark(); life.show(b.dataset.a); };
+
 // deeltjes en sfeer
 const ctx = $('fx').getContext('2d'); let bits = []; const amb = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), p: Math.random() * 6.3, s: .5 + Math.random() }));
 function burst(x, y, n, cols = WORLDS[world].spark) { if (calm) return; for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, v = u * (1 + Math.random() * 2.6); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .7 - u * 1.4, r: u * (.03 + Math.random() * .055), c: cols[i % cols.length], t: 0, l: .45 + Math.random() * .5 }); } }
 const starShape = (x, y, r) => { ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i % 2 ? r * .32 : r; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } ctx.fill(); };
-const onBoard = (x, y) => Math.abs(x - cx) < 4.7 * u && Math.abs(y - cy) < 4.3 * u;
 let last = 0;
 function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000); last = t; if (!fxOn || !layout.d) return;
-  const { w, h } = layout.d; ctx.clearRect(0, 0, w, h); const T = t / 1000;
-  if (world === 'eiland') {
-    ctx.fillStyle = '#fff'; for (const a of amb) { const x = a.x * w, y = a.y * h, g = Math.sin(T * 1.6 * a.s + a.p); if (g < .55 || Math.abs(x - cx) < 5.6 * u && Math.abs(y - cy) < 5.3 * u) continue; ctx.globalAlpha = (g - .55) * 2; starShape(x, y, u * .12 * a.s); }
-  } else if (world === 'hout') {
-    ctx.fillStyle = '#fff6da'; for (const a of amb) { const x = ((a.x + T * .006 * a.s) % 1) * w, y = ((a.y + Math.sin(T * .3 + a.p) * .03 + 1) % 1) * h; ctx.globalAlpha = .35 + .3 * Math.sin(T + a.p); ctx.beginPath(); ctx.arc(x, y, u * .025 * a.s, 0, 7); ctx.fill(); }
-  } else {
-    ctx.fillStyle = '#fff'; for (const a of amb) { const x = a.x * w, y = a.y * h; if (onBoard(x, y)) continue; ctx.globalAlpha = Math.max(0, Math.sin(T * 1.4 * a.s + a.p)); starShape(x, y, u * .11 * a.s); }
-    const k = T % 7; if (k < .9) { const x = w * (.95 - k * .9), y = h * (.04 + k * .3), g = ctx.createLinearGradient(x, y, x + u * 2.2, y - u * .75); g.addColorStop(0, '#fff'); g.addColorStop(1, '#fff0'); ctx.globalAlpha = 1 - k; ctx.strokeStyle = g; ctx.lineWidth = u * .05; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + u * 2.2, y - u * .75); ctx.stroke(); }
-  }
+  life.frame(dt); const { w, h } = layout.d; ctx.clearRect(0, 0, w, h); const T = t / 1000;
+  ctx.fillStyle = '#fff'; for (const a of amb) { const x = a.x * w, y = a.y * h, g = Math.sin(T * 1.1 * a.s + a.p); if (g < .6 || life.shoreAt((x - cx) / u, (y - cy) / u) < .7) continue; ctx.globalAlpha = (g - .6) * 1.8; starShape(x, y, u * .1 * a.s); }
   bits = bits.filter((b) => (b.t += dt) < b.l);
   for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += u * 6 * dt; ctx.globalAlpha = 1 - b.t / b.l; ctx.fillStyle = b.c; starShape(b.x, b.y, b.r * 1.8); }
   ctx.globalAlpha = 1;
 }
 
 function start() { run++; busy = false; game = createGame({ size: N }); sel = emptySelection(); draw(); mood('happy', WORLDS[world].hi); }
-function choose(id) {
-  for (const b of $('seg').children) b.setAttribute('aria-pressed', b.dataset.w === id);
-  $('old').hidden = id !== 'nu'; if (id === 'nu') return;
-  world = id; stage.style.background = WORLDS[id].sea; $('plate').src = `img/${id}.webp`; if (!busy) { draw(); mood('happy', WORLDS[id].hi); } else for (const [s, d] of Object.entries(els)) { const p = game.board[s], c = colorOf(p); if (!c) continue; d.querySelector('.sh').src = `img/${id}-s.webp`; d.querySelector('.up img').src = `img/${id}-${c}${isKing(p) ? 'k' : ''}.webp`; }
-}
-for (const [id, n] of [['nu', 'Nu'], ...Object.entries(WORLDS).map(([k, v]) => [k, v.name])]) { const b = document.createElement('button'); b.dataset.w = id; b.textContent = n; b.onclick = () => choose(id); $('seg').append(b); }
 for (let s = 1; s <= 32; s++) { const b = document.createElement('button'); b.className = 'sq'; b.dataset.s = s; b.setAttribute('aria-label', `veld ${s}`); b.onclick = () => onTap(s); hits.append(b); }
 $('again').onclick = start;
 $('faces').onclick = () => { const off = stage.classList.toggle('nofaces'); $('faces').textContent = off ? 'Gezichtjes aan' : 'Gezichtjes uit'; $('faces').setAttribute('aria-pressed', !off); };
 dam.onclick = () => mood('cheer', 'Hihi, dat kietelt!', 1700);
-game = createGame({ size: N }); sel = emptySelection(); choose('eiland'); layout(); draw();
+game = createGame({ size: N }); sel = emptySelection(); layout(); draw(); mood('happy', WORLDS.eiland.hi);
 new ResizeObserver(layout).observe(stage.parentElement); addEventListener('resize', layout);
 new IntersectionObserver((e) => { fxOn = e[0].isIntersecting; }).observe(stage);
 if (!calm) requestAnimationFrame(frame);
-fetch('img/kaart.json').then((r) => r.json()).then((P) => P.forEach(([x, y], i) => { const b = document.createElement('b'); b.textContent = i + 1; b.style.cssText = `left:${x * 100}%;top:${y * 100}%`; $('map').append(b); if (i < 5) { const s = document.createElement('b'); s.className = 'st'; s.textContent = '★★★'; s.style.cssText = b.style.cssText; $('map').append(s); } })).catch(() => {});
-// alvast laden, zodat wisselen vlot gaat
-setTimeout(() => { for (const k of Object.keys(WORLDS)) for (const f of ['', '-w', '-b', '-wk', '-bk', '-s']) new Image().src = `img/${k}${f}.webp`; }, 800);
+if (new URLSearchParams(location.search).has('test')) window.__life = life;

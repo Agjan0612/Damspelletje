@@ -487,6 +487,9 @@ onrustig (nu rustiger, zie hieronder). De iPad-stem vonden ze nog steeds
   het platte bord onder "Uiterlijk". Nog steeds geen 3D-bibliotheek: de
   plaatjes worden vooraf gemaakt met `tools/eiland/`.
 - Speelbare proef: `proef/eiland/`. In de app zelf is nog niets veranderd.
+- Het leven (golven, haai, vissen, aapjes, krab) is in de proef gebouwd. Vraag
+  Arnout wat hij en de kinderen ervan vinden (mooi? rustig genoeg? soepel op de
+  iPad?) voordat het eiland in de echte app komt.
 
 ### Daarna: leuker, stap 3 "mijn eigen dammetje"
 - **Eerst:** vraag Arnout wat de kinderen van Dammie's nieuwe stem en het

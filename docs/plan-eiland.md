@@ -35,22 +35,32 @@ dat het eiland **meer leeft**. Dit gaat vóór stap 3 van `plan-leuker.md`.
 - Het vakje onder de vinger wordt dus 13% minder hoog. Controleer of vakjes op de
   iPad groot genoeg blijven, vooral bij 10x10.
 
-## Voorstel voor het leven op het eiland
-Vooraf gemaakte bewegende plaatjes (een strook van ongeveer 8 tot 16 beeldjes per
-dier), door de app langs een pad bewogen. Geen 3D-bibliotheek. Dit is nog NIET
-uitgeprobeerd; begin met een proef van één dier en de golven.
-- **Haai:** alleen de vin en een schaduw onder water, met een V-spoor. Af en toe
-  een rondje. Vriendelijk, niet eng.
-- **Vissen:** het eiland krijgt links een ondiepe baai. Een schooltje zwemt rond
-  en schiet weg als je erop tikt.
-- **Aapjes:** de palm moet dichter bij het bord, want op een liggende iPad valt de
-  kruin nu deels buiten beeld. Klimmen, zitten, zwaaien, slingeren.
-- **Krab:** loopt zijwaarts over het strand, stopt, knipt met de scharen.
-- **Golven:** de schuimrand NIET meer in het grote beeld bakken, maar in de app
-  tekenen: uitrollen, tegen het zand slaan, terugtrekken en nat zand
-  achterlaten. De kustlijn is een formule in `worlds.py` (`edge`, `t = d / edge`),
-  dus de golf kan die precies volgen. Verandert het eiland door de baai, dan moet
-  de formule op beide plekken mee.
+## Het levende eiland (gebouwd in de proef, wacht op Arnouts oordeel)
+Arnout gaf op 23 december 2026 akkoord op dit plan; stap 2 hieronder is gebouwd.
+- **Twee indelingen:** `l` (liggend) en `p` (staand), omdat er staand rechts van
+  het bord bijna geen ruimte is. Alles staat in `LAYOUT` in
+  `tools/eiland/eiland_vorm.py`. Dat bestand is de ENIGE plek met de kustlijn:
+  het 3D-beeld gebruikt hem en `export` schrijft hem naar `img/eiland-l.json`
+  en `-p.json` (afstand tot het water per beeldpunt, plus de palmstam).
+- **Maken** (in `tools/eiland`): `worlds.py eiland plate 1 28 l` en `... p` (elk
+  ca. 2 min; maakt ook masker en palmkruin), `dieren.py krab|aap|aapje|vis|haai
+  1 40`, daarna `pack.py`.
+- **`proef/eiland/leven.js`:**
+  - Golven: een klein WebGL-programma (geen bibliotheek) tekent schuim, uitrollend
+    water en nat zand. Het masker houdt golven weg bij gras, stenen en palm.
+    Zonder WebGL is er gewoon geen golf.
+  - Krab en aapjes: strook van beeldjes. Haai en vissen: één plaatje van boven,
+    dat de app draait en laat kwispelen; de haaienvin is getekend.
+  - Beurten (`ORDER`): één dier tegelijk, 4 tot 7 s pauze ertussen.
+  - `isQuiet`: alles behalve de golven remt af als het kind een schijf vast heeft,
+    er een zet bezig is of Dammie net iets zei.
+  - Tik bij de vissen: ze schieten weg en komen terug.
+- **Afwijkingen:** de steiger en het bootje zijn weg; de schatkist staat nu rechts
+  (staand: rechtsonder). De knoppen "Meteen bekijken" zijn alleen voor de proef.
+  Speeltafel, Ruimte, de kaart en het adviesdeel staan niet meer op de pagina
+  (wel in git, 46da5d5, en in het oude artifact).
+- **Nog te doen:** op een echte iPad meten of het soepel is; op een telefoon
+  zijn alleen het strand en de krab goed te zien.
 
 ## Bewaken
 - **Rust.** De kinderen vonden het knikje bij elke zet al te onrustig. Dus:
