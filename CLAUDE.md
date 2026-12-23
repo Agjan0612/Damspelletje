@@ -26,6 +26,9 @@ Arnout is geen programmeur: leg keuzes kort en in gewone taal uit (Nederlands).
   - `voice/lines.json` alle zinnen · `voice/alex/` de ingesproken mp3'tjes
     + `index.json` · `tools/voice-lines.mjs` en `tools/make-voice.py`
     maken die (los draaien, geen build-stap van de app)
+  - `island.js` Dammies eiland onder het speelscherm · `island-life.js` golven en
+    dieren · `island.css` hoe het eruitziet · `eiland/` de plaatjes (gemaakt met
+    `tools/eiland/`)
   - `style.css` · `tests.js` + `tests.html` (tests)
   - Later: `manifest.json`, `sw.js`.
 - Code in het Engels, commentaar en teksten voor het kind in het Nederlands.
@@ -63,10 +66,10 @@ Arnout is geen programmeur: leg keuzes kort en in gewone taal uit (Nederlands).
   commit. Daarna in 3–5 zinnen uitleggen wat Arnout op de iPad moet testen.
 
 ## Uiterlijk
-- 2,5D plat (gekozen door Arnout): houten bord, dikke schijven met schaduw,
-  dam = twee gestapelde schijven met kroontje, sprongetje per veld. Alles met
-  CSS, geen 3D-bibliotheek. Een licht schuin bord mag later alleen als optie
-  in het oudermenu, en alleen op een groot scherm.
+- Sinds december 2026 (keuze van Arnout): **Dammies eiland**, een licht schuin 3D-bord
+  op een levend eiland. De plaatjes zijn vooraf gemaakt; GEEN 3D-bibliotheek. De
+  oude platte borden (Hout, Zee, Bos, Snoep, Ruimte) blijven te kiezen in de
+  Prijzenkast en gebruiken gewoon `style.css`.
 
 ## Kindvriendelijk ontwerp (voor latere fases)
 - Vakjes/knoppen minimaal ca. 2x2 cm; tikken én slepen; legale zetten tonen;
@@ -78,13 +81,11 @@ Arnout is geen programmeur: leg keuzes kort en in gewone taal uit (Nederlands).
 
 ## Stand van zaken (bijwerken aan het eind van elke sessie)
 
-Laatst bijgewerkt: 5 december 2026, na leuker stap 5 "stem" (branch
-`claude/leuker-stap5-stem`, pull request naar `main`). Het plan
-`docs/plan-leuker.md` is goedgekeurd door Arnout. De kinderen vonden het
-feest van stap 1 "leuk". Over stap 2 (Dammie leeft): gezichtjes, "tok" en
-minder praten vonden ze leuk/prettiger; het knikje bij elke zet was te
-onrustig (nu rustiger, zie hieronder). De iPad-stem vonden ze nog steeds
-"raar"; daarom stap 5.
+Laatst bijgewerkt: 23 december 2026, na "het eiland in de app" (branch
+`claude/eiland-3d`, pull request naar `main`). Arnout koos het eiland en vond de
+proef "super mooi". Op de iPad testen lukte hem met de proef-link niet; vraag aan het
+begin van de volgende sessie hoe de app op de iPad loopt (soepel? goed aan te
+tikken? leiden de dieren af?).
 
 ### Wat er klaar is
 - Fase 0–7, de tussenstap "lievere stem" en leuker stap 1 en 2, allemaal
@@ -101,7 +102,8 @@ onrustig (nu rustiger, zie hieronder). De iPad-stem vonden ze nog steeds
   - Leuker, stap 1 "Feest bij elk succes" (zie hieronder).
   - Leuker, stap 2 "Dammie leeft" (zie hieronder).
   - Leuker, stap 5 "stem": Dammie's eigen stem (zie hieronder).
-  - 195 tests in Node, allemaal groen. `tests.html` test in de browser
+  - Dammies eiland op alle speelschermen (zie hieronder).
+  - 199 tests in Node, allemaal groen. `tests.html` test in de browser
     ook de echte worker.
 - Online via GitHub Pages: https://agjan0612.github.io/Damspelletje/
   (Pages publiceert vanaf `main`, een paar minuten na het samenvoegen).
@@ -190,8 +192,8 @@ onrustig (nu rustiger, zie hieronder). De iPad-stem vonden ze nog steeds
   (niveau). Nieuwe badges = verschil vóór/na het opslaan (`newBadges`);
   ze verschijnen in het kaartje na een les, puzzel of partij.
   - Een mini-partij winnen telt niet als "niveau verslagen".
-- **Bordthema's:** Hout, Zee, Bos, Snoep, Ruimte. Elk thema gaat open met
-  één badge. De kleuren staan in `BOARD_THEMES` en worden CSS-variabelen
+- **Bordthema's:** Eiland (standaard) en Hout zijn meteen open; Zee, Bos,
+  Snoep en Ruimte gaan elk open met één badge. De kleuren staan in `BOARD_THEMES` en worden CSS-variabelen
   (`--b-...`). De schijven blijven altijd wit/zwart; een test bewaakt dat
   ze op elk donker veld goed opvallen (maatstaf: het houten bord).
 - **Voor ouders:** achter een rekensom (drempel, geen beveiliging).
@@ -369,6 +371,31 @@ onrustig (nu rustiger, zie hieronder). De iPad-stem vonden ze nog steeds
   kozen). Te snel voor de kinderen? Dan `LENGTH_SCALE` in make-voice.py
   omhoog (bijv. 1,25) en alles opnieuw inspreken (bestandjes eerst weg).
 
+### Hoe het eiland werkt
+- **Aan/uit:** bordthema `eiland` zet `data-board="eiland"` op `<html>`
+  (`applyBoardTheme`). Alleen dan doet `mountIsland` iets en geldt `island.css`.
+- **`mountIsland(scherm, { mode })`** wordt aangeroepen door `showGame` (`free`) en
+  `createExerciseScreen` (`treat`). Er is één eiland voor de hele app; het verhuist
+  mee naar elk nieuw scherm (een iPad kan maar weinig WebGL-vlakken aan).
+- **Indeling:** `islandLayout(w, h, size)` rekent alles uit (los te testen) en zet het
+  als CSS-variabelen op het scherm (`--u`, `--cell`, `--bx`, ...). `l` = liggend,
+  `p` = staand. Het bordvlak is altijd 8u breed; voor 6x6 en 10x10 ligt er een
+  ander bordplaatje overheen (`bord-6.webp`, `bord-10.webp`).
+- **Bord en regels:** `board.js` is hetzelfde voor alle borden. Schijven zijn op het
+  eiland plaatjes met een gezichtje; ogen open = `awake`: in partijen de schijven
+  die mogen, in lessen en puzzels alle eigen schijven (niets verklappen).
+- **Buit:** het eerste bakje is de schatkist (met getal), het tweede een strandlaken.
+- **Dieren:** partij = om de beurt één, met pauzes; lessen/puzzels = pas na een goede
+  oplossing (`island.treat()`). Stil als het kind een stuk vast heeft, er iets
+  beweegt, Dammie praat of er een kaartje is. Per kind uit te zetten:
+  `settings.animals` (hoek voor ouders).
+- **Traag apparaat:** `watchSpeed` maakt de golven grover, en zet ze daarna stil.
+- **Overgang:** elk kind kreeg één keer het eiland (`island: true` in het profiel); wat
+  het daarna zelf kiest, blijft staan.
+- **Plaatjes opnieuw maken:** zie `docs/plan-eiland.md`.
+- **In de browser controleren:** `(await import('./island.js')).peekIsland()` geeft de
+  stand van het eiland, `showAnimal('haai')` laat een dier meteen komen.
+
 ### Wat de tests bewaken (zie `tests.js`)
 - Bij elke opdracht en puzzel:
   - de stand is geldig en de opdracht is met de hints op te lossen;
@@ -406,6 +433,8 @@ onrustig (nu rustiger, zie hieronder). De iPad-stem vonden ze nog steeds
   heeft Dammie's eigen stem; lijst en bestandjes passen bij elkaar; een
   ontbrekende zin = apparaatstem voor de hele tekst; ouder kan
   apparaatstem kiezen; toon 1,0.
+- Eiland: op alle schermmaten past het bord en is de zee schermvullend, vakjes
+  groot genoeg op een iPad, overgang van oude borden, dieren aan/uit per kind.
 - Knikje: niet bij elke zet (hooguit eens per 4 zetten en 10 s).
 - Dammie: 7 gezichtjes in de tekening (met ogen om te knipperen),
   elke gebeurtenis het goede gezichtje, ballonnen splitsen zonder dat er
@@ -475,21 +504,17 @@ onrustig (nu rustiger, zie hieronder). De iPad-stem vonden ze nog steeds
 ### Startlijstje voor een nieuwe sessie
 1. Lees deze CLAUDE.md, de README en de delen van `docs/briefing.md` die bij
    de volgende stap horen.
-2. Draai `npm test`: er moeten 195 tests groen zijn.
+2. Draai `npm test`: er moeten 199 tests groen zijn.
 3. Maak een eigen branch vanaf de nieuwste `main`.
 4. Leg eerst een kort plan voor (in gewone taal, met een advies bij keuzes)
    en wacht op akkoord.
 
-### Afgesproken volgende stap: Dammies eiland (3D)
-- **Bron:** `docs/plan-eiland.md`. Arnout koos op 23 december 2026 voor het
-  eiland, met een licht schuin bord en Dammie met armen en benen, en wil dat
-  het leeft (haai, vissen, aapjes, krab, golven). Dit vervangt de keuze voor
-  het platte bord onder "Uiterlijk". Nog steeds geen 3D-bibliotheek: de
-  plaatjes worden vooraf gemaakt met `tools/eiland/`.
-- Speelbare proef: `proef/eiland/`. In de app zelf is nog niets veranderd.
-- Het leven (golven, haai, vissen, aapjes, krab) is in de proef gebouwd. Vraag
-  Arnout wat hij en de kinderen ervan vinden (mooi? rustig genoeg? soepel op de
-  iPad?) voordat het eiland in de echte app komt.
+### Afgesproken volgende stap: de rest van het eiland
+- Eerst: punten van de iPad-test oplossen.
+- Dan een plan voorleggen voor de lessenkaart als eilandenreis (`tools/eiland/kaart.py`
+  maakt een eerste versie) en het startscherm. Zie `docs/plan-eiland.md`.
+- Later: de andere bordthema's als wereld. Speeltafel en Ruimte zitten al in
+  `worlds.py`; de speelbare proef ervan staat in git (46da5d5).
 
 ### Daarna: leuker, stap 3 "mijn eigen dammetje"
 - **Eerst:** vraag Arnout wat de kinderen van Dammie's nieuwe stem en het

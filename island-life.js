@@ -1,4 +1,5 @@
-// Leven op het eiland: golven langs de kustlijn, haai, vissen, aapjes en krab.
+// island-life.js — leven op het eiland: golven langs de kustlijn, haai, vissen, aapjes en krab.
+// De plaatjes en de kustlijn (eiland/) komen uit tools/eiland. island.js zet dit onder het bord.
 // Alles in bordmaat (1 = een vakje), gerekend op het scherm: x naar rechts, y naar beneden, midden van het bord = 0,0.
 const COS = Math.cos(Math.PI / 6), TAU = Math.PI * 2;
 const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (k) => k * k * (3 - 2 * k);
@@ -7,18 +8,18 @@ const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a = 0, b = 1) => Math.min
 const PLACES = {
   l: { crab: [-3.7, 2.3, 4.5], bay: [-6.95, 3.8, 1.15, .62], bigRest: .3, small: .66, low: 0,
     shark: [[-9.9, -3.5], [-8.7, -3.6], [-7.3, -3.25], [-6.45, -3.7], [-7.1, -4.3], [-7.95, -3.8], [-7.2, -3.25], [-6.4, -4], [-6.5, -5.2], [-6.8, -6.2]] },
-  p: { crab: [-1.9, 1.6, 4.85], bay: [-4.7, 5.85, 1.5, .55], bigRest: .46, small: .6, low: .14,
+  p: { crab: [-2, .1, 4.85], bay: [-4.7, 6.1, 1.6, .7], bigRest: .3, small: .66, low: 0,
     shark: [[6.7, -5.8], [5, -6], [2.6, -5.75], [.4, -6.3], [-1.6, -6.1], [-1.7, -5.6], [.2, -5.55], [2.2, -6], [4.4, -5.8], [7.6, -6.3]] },
 };
 
 const FRAG = `precision highp float;
-uniform sampler2D F,M; uniform vec4 V; uniform vec2 R; uniform float T;
+uniform sampler2D F,M; uniform vec4 V; uniform vec2 R,B; uniform float T;
 float h(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float n2(vec2 p){return n(p)*.65+n(p*2.3+7.)*.35;}
 void over(inout vec4 a,vec3 c,float o){o=clamp(o,0.,1.);a=vec4(c*o+a.rgb*(1.-o),o+a.a*(1.-o));}
 void main(){
-  vec2 px=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y), P=(px-V.xy)/V.z, uv=(P+vec2(10.5,7.5))/vec2(21.,15.);
+  vec2 px=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y), P=(px-V.xy)/V.z, uv=P/B+.5;
   vec4 q=texture2D(F,uv); float s=q.r*2.55-1.;
   float free=1.-texture2D(M,uv).r; vec4 o=vec4(0.);
   if(s>-.75&&free>.02){
@@ -47,30 +48,41 @@ const loadImage = (src) => new Promise((ok, no) => { const i = new Image(); i.on
 
 function createWaves(canvas) {
   const gl = canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false }); if (!gl) return null;
+  // Een iPad mag het tekenvlak afpakken (andere app open). Komt het terug: opnieuw beginnen.
+  let on = null, data = null;
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); on = null; });
+  canvas.addEventListener('webglcontextrestored', () => { on = start(); if (data) on?.load(...data); });
+  on = start(); if (!on) return null;
+  return { load(...a) { data = a; on?.load(...a); }, draw(...a) { on?.draw(...a); } };
+
+  function start() {
   const shader = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(o)); return o; };
   const p = gl.createProgram(); gl.attachShader(p, shader(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}')); gl.attachShader(p, shader(gl.FRAGMENT_SHADER, FRAG));
   gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null; gl.useProgram(p);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(p, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(p, 'a'), 2, gl.FLOAT, false, 0, 0);
-  const U = Object.fromEntries(['F', 'M', 'V', 'R', 'T'].map((k) => [k, gl.getUniformLocation(p, k)]));
-  const tex = (unit, set) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); set(); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
+  const U = Object.fromEntries(['F', 'M', 'V', 'R', 'B', 'T'].map((k) => [k, gl.getUniformLocation(p, k)]));
+  const used = []; const tex = (unit, set) => { gl.deleteTexture(used[unit] || null); const t = used[unit] = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); set(); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
   return {
     load(field, w, h, mask) {
       tex(0, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, w, h, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, field)); tex(1, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, gl.LUMINANCE, gl.UNSIGNED_BYTE, mask));
       gl.uniform1i(U.F, 0); gl.uniform1i(U.M, 1);
     },
-    draw(L, T) { const d = canvas.width / L.w; gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform4f(U.V, L.cx * d, L.cy * d, L.u * d, 0); gl.uniform2f(U.R, canvas.width, canvas.height); gl.uniform1f(U.T, T); gl.drawArrays(gl.TRIANGLES, 0, 3); },
+    draw(L, T) { const d = canvas.width / L.w; gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform4f(U.V, L.cx * d, L.cy * d, L.u * d, 0); gl.uniform2f(U.R, canvas.width, canvas.height); gl.uniform2f(U.B, ...L.plate); gl.uniform1f(U.T, T); gl.drawArrays(gl.TRIANGLES, 0, 3); },
   };
+  }
 }
 
+// `mode`: 'free' = om de beurt een dier (partij), 'treat' = alleen na treat() (lessen en puzzels),
+// 'off' = alleen golven (een ouder zette de dieren uit).
 export function createLife({ seaCanvas, underCanvas, canvas, isQuiet, calm }) {
   const top = canvas.getContext('2d'), under = underCanvas.getContext('2d'), waves = createWaves(seaCanvas), sets = {}, img = {};
-  let ctx = top, L = null, S = null, id = 'l', T = 0, speed = 0, odd = false, act = null, rest = 3, turn = 0, wish = null;
+  let ctx = top, L = null, S = null, id = 'l', T = 0, speed = 0, act = null, rest = 3, turn = 0, wish = null, mode = 'free', gift = false, quality = 2, slow = 0, tick = 0;
   const crab = { x: 0, f: 8, dir: 1 }, big = { at: 0, f: 13, k: .92 }, baby = { at: 0, f: 13, k: .66 }, shark = { on: false, trail: [] };
   const fish = Array.from({ length: 5 }, (_, i) => ({ a: i * 1.02 + (i % 2) * .25, r: .62 + .42 * ((i * 2) % 5) / 4, dy: (((i * 3) % 5) / 4 - .5) * .45, kind: i % 5 === 1 || i === 4 ? 1 : 0, tail: i, h: 0, size: .5 + .08 * ((i * 2) % 3), flee: 9, fx: 0, fy: 0 }));
   let swim = 0;
 
-  const ready = Promise.all([...['krab', 'aap', 'aapje', 'vis-0', 'vis-1', 'haai'].map(async (n) => { img[n] = await loadImage(`img/${n}.webp`); }), ...['l', 'p'].map(async (v) => {
-    const [d, mask, crown] = await Promise.all([fetch(`img/eiland-${v}.json`).then((r) => r.json()), loadImage(`img/eiland-${v}-masker.webp`), loadImage(`img/eiland-${v}-kruin.webp`)]);
+  const ready = Promise.all([...['krab', 'aap', 'aapje', 'vis-0', 'vis-1', 'haai'].map(async (n) => { img[n] = await loadImage(`eiland/${n}.webp`); }), ...['l', 'p'].map(async (v) => {
+    const [d, mask, crown] = await Promise.all([fetch(`eiland/${v}.json`).then((r) => r.json()), loadImage(`eiland/${v}-masker.webp`), loadImage(`eiland/${v}-kruin.webp`)]);
     d.mask = mask; d.crown = crown; d.fine = refine(d); sets[v] = d;
   })]).then(() => {
     use(id); if (calm && L) still();
@@ -82,7 +94,7 @@ export function createLife({ seaCanvas, underCanvas, canvas, isQuiet, calm }) {
     for (let y = 0; y < H; y++) for (let x = 0; x < row; x++) { const X = Math.min(x, W - 1) / k, Y = y / k, i = Math.min(w - 2, X | 0), j = Math.min(h - 2, Y | 0), a = X - i, b = Y - j, q = j * w + i; const v = lerp(lerp(d[q], d[q + 1], a), lerp(d[q + w], d[q + w + 1], a), b) / 100; out[y * row + x] = clamp(Math.round((v + 1) * 100), 0, 255); }
     return { out, W: row, H };
   }
-  const shoreAt = (x, y) => { if (!S) return 9; const i = clamp(Math.round((x + 10.5) / 21 * (S.w - 1)), 0, S.w - 1), j = clamp(Math.round((y + 7.5) / 15 * (S.h - 1)), 0, S.h - 1); return S.d[j * S.w + i] / 100; };
+  const shoreAt = (x, y) => { if (!S) return 9; const [bw, bh] = S.size, i = clamp(Math.round((x / bw + .5) * (S.w - 1)), 0, S.w - 1), j = clamp(Math.round((y / bh + .5) * (S.h - 1)), 0, S.h - 1); return S.d[j * S.w + i] / 100; };
 
   function use(v) {
     id = v; if (!sets[v]) return; S = sets[v]; waves?.load(S.fine.out, S.fine.W, S.fine.H, S.mask); const P = PLACES[v];
@@ -159,19 +171,32 @@ export function createLife({ seaCanvas, underCanvas, canvas, isQuiet, calm }) {
   }
   function still() { swim = 0; moveFish(0, 0); draw(); waves?.draw(L, 2.6); }
 
+  // Hapert het (oude iPad)? Dan eerst grovere en minder golfbeeldjes, daarna staan de golven stil.
+  function watchSpeed(real) {
+    slow = lerp(slow, real, .02);
+    if (quality > 0 && tick > 150 && slow > (quality === 2 ? .03 : .04)) { quality -= 1; tick = 0; slow = 0; sizeCanvases(); if (!quality) waves?.draw(L, T); }
+  }
+  function sizeCanvases() {
+    const r = window.devicePixelRatio || 1;
+    for (const [c, q] of [[canvas, Math.min(r, 2)], [underCanvas, Math.min(r, 1.5)], [seaCanvas, quality === 2 ? Math.min(r, 1.5) : 1]]) { c.width = Math.round(L.w * q); c.height = Math.round(L.h * q); }
+  }
   return {
     ready, shoreAt,
-    layout(l, v) { L = l; const r = window.devicePixelRatio || 1; for (const [c, q] of [[canvas, Math.min(r, 2)], [underCanvas, Math.min(r, 2)], [seaCanvas, Math.min(r, 1.5)]]) { c.width = Math.round(l.w * q); c.height = Math.round(l.h * q); } if (v !== id || !S) use(v); if (S && img.krab) still(); },
+    layout(l, v) { L = l; sizeCanvases(); if (v !== id || !S) use(v); if (S && img.krab) still(); },
+    setMode(m) { mode = m; gift = false; wish = null; rest = 3; if (S) use(id); },
+    /** een cadeautje na een goede oplossing: één dier komt langs */
+    treat() { if (mode === 'treat' && !act) { gift = true; begin(ORDER[turn++ % ORDER.length]); } },
     frame(real) {
-      if (!S || !L || !img.haai || !sets[id]) return; T += real; speed += ((isQuiet() ? 0 : 1) - speed) * clamp(real * 4); const dt = real * (speed < .02 ? 0 : speed);
-      if (act) { if (act.next(dt).done) { act = null; rest = 4 + Math.random() * 3; } } else if (wish) { begin(wish); wish = null; } else if ((rest -= dt) < 0) begin(ORDER[turn++ % ORDER.length]);
-      moveFish(dt, real); draw(); if ((odd = !odd)) waves?.draw(L, T);
+      if (!S || !L || !img.haai || !sets[id]) return; T += real; tick += 1; watchSpeed(real);
+      speed += ((isQuiet() && !gift ? 0 : 1) - speed) * clamp(real * 4); const dt = real * (speed < .02 ? 0 : speed);
+      if (act) { if (act.next(dt).done) { act = null; gift = false; rest = 4 + Math.random() * 3; } } else if (wish) { begin(wish); wish = null; } else if (mode === 'free' && (rest -= dt) < 0) begin(ORDER[turn++ % ORDER.length]);
+      moveFish(dt, real); draw(); if (quality && tick % (quality === 2 ? 2 : 3) === 0) waves?.draw(L, T);
     },
     /** tik op het scherm: dichtbij de vissen schieten ze weg */
     tap(px, py) { if (!L) return false; const x = (px - L.cx) / L.u, y = (py - L.cy) / L.u; if (!fish.some((f) => Math.hypot(f.x - x, f.y - y) < .75)) return false; for (const f of fish) { if (f.flee < 1.2) continue; const a = Math.atan2(f.y - y, f.x - x) + (f.tail - 2) * .12, r = .55 + .15 * f.tail % .6; f.fx = Math.cos(a) * r; f.fy = Math.sin(a) * r; f.flee = 0; } return true; },
-    show(name) { if (act?.name === name) return; act = null; shark.on = false; swim = 0; crab.f = 10; big.f = baby.f = 13; rest = 1; wish = name; },
+    /** alleen om in de browser te controleren */
+    show(name) { if (!S || act?.name === name) return; act = null; shark.on = false; swim = 0; crab.f = 10; big.f = baby.f = 13; rest = 1; wish = name; },
     get busy() { return act?.name || null; },
-    /** voor controle in de browser */
-    peek: () => ({ act: act?.name || null, speed, crab: crab.x, big: big.at, shark: shark.on ? [shark.x, shark.y] : null, fish: fish.map((f) => [f.x, f.y]) }),
+    peek: () => ({ mode, quality, act: act?.name || null, speed, crab: crab.x, big: big.at, shark: shark.on ? [shark.x, shark.y] : null, fish: fish.map((f) => [f.x, f.y]) }),
   };
 }

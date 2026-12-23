@@ -9,7 +9,7 @@
 // Alles staat in één sleutel, `dammie.v2`:
 //   { version: 2, current: 'p1', profiles: [profiel, ...] }
 //   profiel   = { id, animal, name, board, settings, progress }
-//   settings  = { speech: true/false, sound: true/false, voice: '' }
+//   settings  = { speech, sound, animals: true/false, voice: '' }
 //               (spraak, geluid en de gekozen stem: '' = vanzelf de beste)
 //   progress  = { lessons: { lesId: { stars } }, puzzles: { puzzelId: { stars } },
 //                 minigames: { id: { played } }, computer: { level, wins, losses },
@@ -144,7 +144,10 @@ function normalizeProfile(p) {
     id: p.id.slice(0, 20),
     animal: animalById(p.animal) ? p.animal : null,
     name: typeof p.name === 'string' ? p.name.trim().slice(0, NAME_MAX) : '',
-    board: typeof p.board === 'string' && p.board ? p.board : 'hout',
+    // Nieuw: iedereen begint op het eiland. `island` = dit kind heeft dat al gehad;
+    // wat het daarna zelf kiest (Prijzenkast), blijft staan.
+    board: p.island === true && typeof p.board === 'string' && p.board ? p.board : 'eiland',
+    island: true,
     settings: normalizeSettings(p.settings),
     progress: normalizeProgress(p.progress),
   };
@@ -154,12 +157,12 @@ function normalizeProfile(p) {
 // `voice` = '' (Dammie's eigen stem, voice.js), 'device' (vanzelf de beste stem van
 // het apparaat) of de voiceURI van een stem van het apparaat die een ouder koos.
 // Staat die stem niet op dit apparaat, dan kiest speech.js zelf.
-export const DEFAULT_SETTINGS = Object.freeze({ speech: true, sound: true, voice: '' });
+export const DEFAULT_SETTINGS = Object.freeze({ speech: true, sound: true, animals: true, voice: '' });
 
 function normalizeSettings(v) {
   const src = isObject(v) ? v : {};
   const voice = typeof src.voice === 'string' && src.voice.length <= 200 ? src.voice : '';
-  return { speech: src.speech !== false, sound: src.sound !== false, voice };
+  return { speech: src.speech !== false, sound: src.sound !== false, animals: src.animals !== false, voice };
 }
 
 function normalizeState(s) {

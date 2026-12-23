@@ -76,9 +76,12 @@ export function createLootTray(trays) {
     mark.setAttribute('aria-hidden', 'true');
     const coins = document.createElement('span');
     coins.className = 'loot-coins';
-    box.append(mark, coins);
+    const count = document.createElement('span'); // het getal op de schatkist (eiland)
+    count.className = 'loot-count';
+    count.setAttribute('aria-hidden', 'true');
+    box.append(mark, coins, count);
     element.append(box);
-    return { holds, label, box, coins, shown: 0 };
+    return { holds, label, box, coins, count, shown: 0 };
   });
 
   function setCount(part, n, pop) {
@@ -89,6 +92,7 @@ export function createLootTray(trays) {
       part.coins.append(coin);
     }
     part.shown = n;
+    part.count.textContent = n;
     part.box.setAttribute('aria-label', `${part.label}: ${n === 1 ? '1 stuk' : `${n} stukken`}`);
     part.box.classList.toggle('empty', n === 0);
   }
@@ -105,7 +109,12 @@ export function createLootTray(trays) {
     // hoeveel stukken er in dezelfde slag al eerder heen vliegen.
     target(color, extra = 0) {
       const p = parts.find((x) => x.holds === color);
-      if (!p || !element.isConnected || !element.offsetParent) return null;
+      if (!p || !element.isConnected || !p.box.offsetParent) return null;
+      // Schatkist (eiland): mik op het midden van de kist.
+      if (!p.coins.offsetParent) {
+        const k = p.box.getBoundingClientRect();
+        return { x: k.left + k.width / 2, y: k.top + k.height / 2, box: p.box };
+      }
       // Mik op de plek waar de volgende munt komt.
       const r = p.coins.getBoundingClientRect();
       const coin = r.height || 24;

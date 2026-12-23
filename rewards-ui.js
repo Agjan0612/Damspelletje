@@ -23,6 +23,7 @@ import { el, dammieBubble, miniBoard, sentence } from './shared.js';
 export function applyBoardTheme() {
   const theme = boardThemeFor(loadProgress(), currentProfile()?.board);
   const root = document.documentElement;
+  root.dataset.board = theme.id; // eiland: zie island.css en island.js
   for (const k of BOARD_COLOR_KEYS) root.style.setProperty(`--b-${k}`, theme.colors[k]);
   return theme;
 }

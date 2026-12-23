@@ -1,6 +1,6 @@
 from lib import *
 W=sys.argv[1]; WHAT=sys.argv[2]; Q=float(sys.argv[3]) if len(sys.argv)>3 else 1
-VAR=sys.argv[5] if len(sys.argv)>5 else 'l'   # eiland: l = liggend scherm, p = staand scherm
+VAR=sys.argv[5] if len(sys.argv)>5 else 'l'   # eiland: l = liggend scherm, p = staand scherm, 6 / 10 = alleen het bord van 6x6 / 10x10
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'out')
 s=reset(); rnd=random.Random(7)
 gold=lambda: mat('gold','#ffc02e',.22,1)
@@ -42,6 +42,10 @@ if WHAT=='sprites':
 # ---- de wereld zelf
 if W=='kaart':
     W='eiland'; lights(); W='kaart'; cam(26,(int(2100*Q),int(1330*Q)))
+elif W=='eiland':
+    from eiland_vorm import BEELD
+    BN=int(VAR) if VAR.isdigit() else 8; VAR='l' if VAR.isdigit() else VAR
+    bw,bh=BEELD[VAR]; lights(); cam(21,(int(bw*112*Q),int(bh*112*Q)))
 else: lights(); cam(21,(int(2352*Q),int(1680*Q)))
 leafs=[noisy(mat('lf',rough=.45,coat=.2),[(.3,a),(.7,b)],(2,2,2)) for a,b in(('#3fbf5a','#239548'),('#63d15c','#35a850'))]
 trunk=noisy(mat('tr',rough=.8),[(.3,'#c98d55'),(.7,'#94602f')],(3,3,14),bump=.6); coco=mat('co','#6d3f21',.6)
@@ -124,7 +128,9 @@ elif W=='eiland':
     md=noisy(mat('d',rough=.35,coat=.4),[(.3,'#2fa79a'),(.7,'#1c8286')],(2,2,2),bump=.1)
     fr=noisy(mat('f',rough=.55),[(.25,'#d98f4e'),(.6,'#b56d33'),(.85,'#8a4d22')],(1.2,9,9),'wood',bump=.25)
     fr2=noisy(mat('f2',rough=.55),[(.25,'#d98f4e'),(.6,'#b56d33'),(.85,'#8a4d22')],(9,1.2,9),'wood',bump=.25)
-    tiles(ml,md,gap=.035,bev=.06,jit=.03)
+    old=set(bpy.data.objects); tiles(ml,md,n=BN,gap=.035,bev=.06,jit=.03,h=.3*BN/8)
+    if BN!=8:
+        for o in set(bpy.data.objects)-old: o.location*=8/BN; o.scale=(8/BN,)*3
     for q in(-1,1):
         for i in range(4): box((-3.3+i*2.2+rnd.uniform(-.03,.03),q*4.29,-.12+rnd.uniform(-.02,.03)),(2.14,.5,.5),fr,.09); box((q*4.29,-3.0+i*2.0,-.12+rnd.uniform(-.02,.03)),(.5,1.95,.5),fr2,.09)
     rope=noisy(mat('rope',rough=.8),[(.3,'#fbe3b0'),(.7,'#d8b06a')],(9,9,9),bump=.5)
@@ -198,7 +204,8 @@ else:
     for o in parts: o.parent=q
     q.location=(-6.5,-3.6,-.2); q.rotation_euler=(math.radians(-48),math.radians(24),0); q.scale=(.95,)*3
 SM=int(sys.argv[4]) if len(sys.argv)>4 else 30
-if W=='eiland':
+if W=='eiland' and BN!=8: render(f'{OUT}/eiland-bord-{BN}.png',SM)
+elif W=='eiland':
     export(VAR,path,OUT); sc=bpy.context.scene
     render(f'{OUT}/eiland-{VAR}-plate.png',SM)
     # masker: alles wat boven zand en zee uitsteekt, daar mogen geen golven overheen

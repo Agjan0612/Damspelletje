@@ -80,6 +80,7 @@ import {
 import { chooseMove, giveaway, moveCost, adaptLevel, clampLevel, LEVELS } from './ai.js';
 import { LESSONS } from './lessons.js';
 import { lootCounts, FEAST_TEXT } from './celebrate.js';
+import { islandLayout, PLATES, COS } from './island.js';
 import { MOODS, REACTIONS, moodFor, splitBalloons, sentences, nowYou, BALLOON_MAX, DAMMIE_SVG, nodDue, NOD_EVERY, NOD_GAP_MS } from './dammie.js';
 import { MINI_GAMES } from './minigames.js';
 import {
@@ -1847,7 +1848,7 @@ test('Profielen', 'Twee kinderen: ieder eigen sterren, computerniveau, borden en
     assertEqual(currentProfile().id, beer.id, 'nieuw profiel wordt het huidige');
     assertEqual(loadProgress().lessons, {}, 'beer begint leeg');
     assertEqual(loadComputer().level, 1, 'beer begint bij niveau 1');
-    assertEqual(currentProfile().board, 'hout');
+    assertEqual(currentProfile().board, 'eiland');
     savePuzzleStars('slaan-1', 2);
     switchProfile(vos.id);
     assertEqual(loadProgress().lessons, { dam: { stars: 3 } });
@@ -2101,8 +2102,8 @@ function contrast(a, b) {
 test('Bordthema\'s', 'Elk thema heeft al zijn kleuren en gaat open met een badge die bestaat', () => {
   const ids = BOARD_THEMES.map((t) => t.id);
   assertEqual(new Set(ids).size, ids.length, 'id\'s uniek');
-  assertEqual(BOARD_THEMES[0].id, 'hout', 'Hout is het standaardbord');
-  assertEqual(BOARD_THEMES.filter((t) => !t.unlock).map((t) => t.id), ['hout'], 'alleen Hout is meteen open');
+  assertEqual(BOARD_THEMES[0].id, 'eiland', 'Eiland is het standaardbord');
+  assertEqual(BOARD_THEMES.filter((t) => !t.unlock).map((t) => t.id), ['eiland', 'hout'], 'alleen Eiland en Hout zijn meteen open');
   for (const t of BOARD_THEMES) {
     assert(t.name && t.icon, `${t.id}: naam en plaatje`);
     if (t.unlock) assert(badgeById(t.unlock), `${t.id}: badge ${t.unlock} bestaat niet`);
@@ -2137,14 +2138,15 @@ test('Bordthema\'s', 'Schijven blijven goed zichtbaar: witte én zwarte schijven
   }
 });
 
-test('Bordthema\'s', 'Een bord dat (nog) niet open is of niet bestaat: dan Hout', () => {
+test('Bordthema\'s', 'Een bord dat (nog) niet open is of niet bestaat: dan Eiland', () => {
   const empty = { lessons: {}, puzzles: {} };
-  assertEqual(boardThemeFor(empty, 'zee').id, 'hout', 'zee nog dicht');
-  assertEqual(boardThemeFor(empty, 'onbekend').id, 'hout');
+  assertEqual(boardThemeFor(empty, 'zee').id, 'eiland', 'zee nog dicht');
+  assertEqual(boardThemeFor(empty, 'onbekend').id, 'eiland');
   assertEqual(boardThemeFor({ lessons: { dam: { stars: 1 } } }, 'zee').id, 'zee', 'open na Eerste dam!');
+  assertEqual(boardThemeFor(empty, 'hout').id, 'hout', 'het houten bord blijft te kiezen');
   assertEqual(BOARD_THEMES.filter((t) => themeUnlocked(t, fullProgress())).length, BOARD_THEMES.length, 'alles gehaald: alle borden open');
   assertEqual(themesUnlockedBy([badgeById('eerste-dam')]).map((t) => t.id), ['zee']);
-  assert(boardThemeStyle(BOARD_THEMES[0]).startsWith('--b-light-a: #f8e9cc'), 'CSS-variabelen');
+  assert(boardThemeStyle(BOARD_THEMES[0]).startsWith('--b-light-a: #fff0cd'), 'CSS-variabelen');
 });
 
 // ---------------------------------------------------------------------------
@@ -2329,29 +2331,29 @@ test('Feest', 'Feestteksten zijn goed uit te spreken en jagen het kind niet op',
 test('Spraak', 'Spraak, geluid en stem per kind: standaard aan/vanzelf, apart in te stellen, mee in de reservekopie', () => {
   let file;
   withStore({ 'dammie.v1': JSON.stringify(OLD_PROGRESS) }, () => {
-    assertEqual(loadSettings(), { speech: true, sound: true, voice: '' }, 'oude voortgang: alles aan');
+    assertEqual(loadSettings(), { speech: true, sound: true, animals: true, voice: '' }, 'oude voortgang: alles aan');
     const vos = listProfiles()[0];
     updateProfile(vos.id, { animal: 'vos' });
     const beer = addProfile({ animal: 'beer' });
-    assertEqual(loadSettings(), { speech: true, sound: true, voice: '' }, 'nieuw kind: alles aan');
+    assertEqual(loadSettings(), { speech: true, sound: true, animals: true, voice: '' }, 'nieuw kind: alles aan');
     updateProfile(beer.id, { settings: { sound: false } });
-    assertEqual(loadSettings(), { speech: true, sound: false, voice: '' }, 'alleen geluid uit');
+    assertEqual(loadSettings(), { speech: true, sound: false, animals: true, voice: '' }, 'alleen geluid uit');
     switchProfile(vos.id);
-    assertEqual(loadSettings(), { speech: true, sound: true, voice: '' }, 'vos heeft er geen last van');
+    assertEqual(loadSettings(), { speech: true, sound: true, animals: true, voice: '' }, 'vos heeft er geen last van');
     updateProfile(vos.id, { settings: { speech: false } });
     updateProfile(vos.id, { settings: { voice: 'nl.claire' } });
-    assertEqual(listProfiles()[0].settings, { speech: false, sound: true, voice: 'nl.claire' }, 'stem kiezen laat de rest staan');
+    assertEqual(listProfiles()[0].settings, { speech: false, sound: true, animals: true, voice: 'nl.claire' }, 'stem kiezen laat de rest staan');
     file = exportBackup();
   });
   withStore({}, () => {
-    assertEqual(loadSettings(), { speech: true, sound: true, voice: '' }, 'nog geen kind: alles aan');
+    assertEqual(loadSettings(), { speech: true, sound: true, animals: true, voice: '' }, 'nog geen kind: alles aan');
     assert(importBackup(file).ok);
-    assertEqual(listProfiles().map((p) => p.settings), [{ speech: false, sound: true, voice: 'nl.claire' }, { speech: true, sound: false, voice: '' }]);
+    assertEqual(listProfiles().map((p) => p.settings), [{ speech: false, sound: true, animals: true, voice: 'nl.claire' }, { speech: true, sound: false, animals: true, voice: '' }]);
   });
   withStore({}, () => {
     const odd = JSON.stringify({ app: 'dammie', profiles: [{ id: 'p1', animal: 'uil', settings: { speech: 'nee', sound: 0, voice: 42 } }] });
     assert(importBackup(odd).ok);
-    assertEqual(loadSettings(), { speech: true, sound: true, voice: '' }, 'alleen een echte "uit" zet iets uit');
+    assertEqual(loadSettings(), { speech: true, sound: true, animals: true, voice: '' }, 'alleen een echte "uit" zet iets uit');
   });
 });
 
@@ -2556,6 +2558,60 @@ test('Stem', 'Elke vaste tekst van lessen, puzzels, badges en het spel heeft Dam
   for (const key of Object.keys(lines)) assert(typeof manifest.clips[key] === 'string', `geen bestandje voor: ${key}`);
   for (const f of Object.values(manifest.clips)) assert(/^[0-9a-f]{10}\.mp3$/.test(f), `rare bestandsnaam: ${f}`);
   info.push(`Dammie's eigen stem: ${Object.keys(manifest.clips).length} ingesproken zinnen.`);
+});
+
+// ---------------------------------------------------------------------------
+// Dammies eiland (island.js)
+// ---------------------------------------------------------------------------
+
+// Schermen in beeldpunten: iPads (ook met de balken van Safari), telefoons, laptop.
+const SCREENS = [[1180, 820], [1180, 746], [1133, 744], [1080, 810], [1024, 768], [1024, 672], [1366, 1024], [820, 1180], [820, 1080], [744, 1133], [768, 1024], [768, 928], [1024, 1366], [390, 844], [390, 664], [844, 390], [1440, 900], [1920, 1080]];
+
+test('Eiland', 'Op elk scherm: het bord past helemaal, en het eiland vult het hele scherm', () => {
+  for (const [w, h] of SCREENS) for (const size of [6, 8, 10]) {
+    const L = islandLayout(w, h, size);
+    const name = `${w}x${h}, bord ${size}`;
+    // Bord met de houten rand: 9,1 breed en (schuin) ongeveer 8,3 hoog.
+    assert(L.cx - 4.55 * L.u >= 0 && L.cx + 4.55 * L.u <= w, `${name}: bord valt links of rechts buiten beeld`);
+    assert(L.cy - 4.15 * L.u >= 0 && L.cy + 4.15 * L.u <= h, `${name}: bord valt boven of onder buiten beeld`);
+    const [pw, ph] = PLATES[L.v];
+    assert(L.cx <= (pw / 2) * L.u && w - L.cx <= (pw / 2) * L.u, `${name}: links of rechts houdt de zee op`);
+    assert(L.cy <= (ph / 2) * L.u && h - L.cy <= (ph / 2) * L.u, `${name}: boven of onder houdt de zee op`);
+    assert(L.dammie.width > 60 && L.dammie.left >= 0, `${name}: geen plek voor Dammie`);
+  }
+});
+
+test('Eiland', 'Op een iPad zijn de vakjes groot genoeg om aan te tikken', () => {
+  // Een iPad heeft ongeveer 52 beeldpunten per cm (mini: 64).
+  for (const [w, h] of [[1180, 820], [1080, 810], [820, 1180], [810, 1080]]) {
+    for (const [size, wide, high] of [[6, 1.6, 1.4], [8, 1.2, 1.0], [10, 0.95, 0.85]]) {
+      const cell = islandLayout(w, h, size).cell / 52;
+      assert(cell >= wide && cell * COS >= high, `${w}x${h}, bord ${size}: vakje is ${cell.toFixed(2)} x ${(cell * COS).toFixed(2)} cm`);
+    }
+  }
+});
+
+test('Eiland', 'Elk kind begint op het eiland; een zelf gekozen bord blijft daarna staan', () => {
+  const old = { version: 2, current: 'p1', profiles: [{ id: 'p1', animal: 'vos', board: 'zee', progress: {} }, { id: 'p2', animal: 'uil', board: 'hout', progress: {} }] };
+  withStore({ 'dammie.v2': JSON.stringify(old) }, () => {
+    assertEqual(listProfiles().map((p) => p.board), ['eiland', 'eiland']);
+    updateProfile('p1', { board: 'hout' });
+    assertEqual(currentProfile().board, 'hout', 'gekozen bord blijft');
+    const file = exportBackup();
+    assert(importBackup(file).ok);
+    assertEqual(currentProfile().board, 'hout', 'ook na bewaren en laden');
+  });
+});
+
+test('Eiland', 'Dieren aan of uit per kind: standaard aan, en de rest verandert niet mee', () => {
+  withStore({}, () => {
+    const vos = addProfile({ animal: 'vos' });
+    assertEqual(loadSettings().animals, true);
+    updateProfile(vos.id, { settings: { animals: false } });
+    assertEqual(loadSettings(), { speech: true, sound: true, animals: false, voice: '' });
+    addProfile({ animal: 'beer' });
+    assertEqual(loadSettings().animals, true, 'ander kind houdt de dieren');
+  });
 });
 
 export function runAllTests({ voice } = {}) {

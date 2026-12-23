@@ -1,0 +1,201 @@
+/* island.css — Dammies eiland (bordthema "Eiland"; zie island.js).
+   Maten komen als CSS-variabelen uit island.js: --u = vakje van het 8x8-bord,
+   --cell = een vakje van dit bord, --bx/--by = linksboven van het bord. */
+
+.island-stage { position: absolute; inset: 0; overflow: hidden; background: #1391cf; }
+.island-stage img, .island-stage canvas { position: absolute; max-width: none; pointer-events: none; }
+.island-stage canvas { inset: 0; width: 100%; height: 100%; }
+.island-under { opacity: .86; }
+
+.game.island { display: block; position: relative; height: 100%; padding: 0; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.island .side, .island .bar { display: contents; }
+
+/* ---------- Bord ---------- */
+
+.island .board-wrap {
+  position: absolute;
+  left: var(--bx);
+  top: var(--by);
+  width: calc(var(--u) * 8);
+  height: calc(var(--u) * 8 * .8660254);
+  padding: 0;
+  display: block;
+  container-type: normal;
+}
+.island .board { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; background: none; box-shadow: none; }
+.island .squares, .island .pieces { inset: 0; }
+.island .squares { box-shadow: none; border-radius: 0; }
+.island .sq.light, .island .sq.dark { background: none; border-radius: 10%; }
+.island .sq.dark.last { background: rgba(255, 246, 190, .34); }
+.island .sq.star::before { font-size: calc(var(--cell) * .5); }
+.island .sq.picked::after { font-size: calc(var(--cell) * .3); }
+
+/* Een schijf is een plaatje van 1,7 vakje breed, met de schaduw als apart plaatje. */
+[data-board="eiland"] .piece::before {
+  content: "";
+  position: absolute;
+  left: -35%;
+  top: -56.8%;
+  width: 170%;
+  aspect-ratio: 1;
+  background: url(eiland/stuk-s.webp) 0 0 / 100% 100%;
+  transition: transform .18s, opacity .18s;
+}
+[data-board="eiland"] .piece .disc {
+  --lift: 0%;
+  position: absolute;
+  left: -35%;
+  top: -56.8%;
+  width: 170%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 0;
+  background: url(eiland/stuk-w.webp) 0 0 / 100% 100%;
+  box-shadow: none;
+}
+[data-board="eiland"] .piece.white .disc, [data-board="eiland"] .piece.black .disc { box-shadow: none; }
+[data-board="eiland"] .piece.black .disc { background: url(eiland/stuk-b.webp) 0 0 / 100% 100%; }
+[data-board="eiland"] .piece.white.king .disc { background: url(eiland/stuk-wk.webp) 0 0 / 100% 100%; }
+[data-board="eiland"] .piece.black.king .disc { background: url(eiland/stuk-bk.webp) 0 0 / 100% 100%; }
+[data-board="eiland"] .piece .crown { display: none; } /* het kroontje zit in het plaatje */
+[data-board="eiland"] .piece.selected .disc {
+  --lift: -14%;
+  transform: translateY(var(--lift)) scale(1.05);
+  filter: drop-shadow(0 0 3px var(--selected)) drop-shadow(0 0 7px var(--selected));
+}
+[data-board="eiland"] .piece.selected::before { transform: translate(8%, -3%); opacity: .55; }
+[data-board="eiland"] .piece.moving::before, [data-board="eiland"] .piece.dragging::before { opacity: .5; }
+[data-board="eiland"] .piece.flying::before { display: none; }
+[data-board="eiland"] .piece.dragging .disc { transform: translateY(-14%) scale(1.1); }
+[data-board="eiland"] .piece.hop .disc { animation-name: islandhop; }
+@keyframes islandhop { 50% { transform: translateY(calc(var(--lift) - 22%)) scale(1.05); } }
+[data-board="eiland"] .piece.crowning .disc { animation: islandcrown .75s ease-out; }
+@keyframes islandcrown {
+  0% { transform: scale(.9, 1.05); filter: none; }
+  40% { transform: translateY(-9%) scale(1.12); filter: drop-shadow(0 0 10px #ffd84d) drop-shadow(0 0 6px #f0b400) brightness(1.12); }
+  100% { transform: none; filter: none; }
+}
+
+/* Gezichtjes op de schijven: ogen open = deze schijf mag (board.js, 'awake'). */
+.piece svg.face { display: none; }
+[data-board="eiland"] .piece svg.face { display: block; position: absolute; left: 28%; top: 23.5%; width: 44%; height: 44%; overflow: visible; filter: none; fill: none; stroke: none; }
+[data-board="eiland"] .piece.king svg.face { left: 33%; top: 38%; width: 34%; height: 29%; }
+.piece.white { --ink: #33231b; --pupil: #fff; }
+.piece.black { --ink: #fff; --pupil: #15182a; }
+.face .open, .face .oh { display: none; }
+.awake .face .open { display: inline; }
+.awake .face .shut { display: none; }
+.captured .face .oh, .flying .face .oh { display: inline; }
+.captured .face .smile, .flying .face .smile { display: none; }
+
+/* ---------- Dammie met armen en benen ---------- */
+
+[data-board="eiland"] .game .dammie-face, [data-board="eiland"] .dammie-face.big { border-radius: 24%; }
+[data-board="eiland"] .dammie-face.big { width: 200px; height: 200px; margin: -14px auto -4px; }
+[data-board="eiland"] .game .dammie-svg, [data-board="eiland"] .dammie-face.big .dammie-svg {
+  position: relative;
+  background: url(eiland/dammie-sta.webp) 0 0 / 100% 100%;
+}
+[data-board="eiland"] .game .dammie-face:is([data-mood="cheer"], [data-mood="proud"]) .dammie-svg,
+[data-board="eiland"] .dammie-face.big:is([data-mood="cheer"], [data-mood="proud"]) .dammie-svg { background-image: url(eiland/dammie-juich.webp); }
+[data-board="eiland"] .game .dammie-svg svg, [data-board="eiland"] .dammie-face.big .dammie-svg svg { position: absolute; left: 17%; top: 13.5%; width: 66%; height: 66%; }
+[data-board="eiland"] .game .dammie-svg .flat, [data-board="eiland"] .dammie-face.big .dammie-svg .flat { display: none; }
+[data-board="eiland"] .game .dammie-crown, [data-board="eiland"] .dammie-face.big .dammie-crown { top: -3%; width: 30%; z-index: 1; }
+[data-board="eiland"] .game .dammie-dots, [data-board="eiland"] .dammie-face.big .dammie-dots { right: 0; top: 4%; }
+[data-board="eiland"] .game .dammie-speaker { right: 8%; bottom: 2%; }
+
+.island .dammie { position: absolute; left: var(--dl); bottom: var(--db); width: var(--dw); pointer-events: none; }
+.island .dammie > * { pointer-events: auto; }
+.game.island .dammie .dammie-face, .game.island .side .dammie .dammie-face { width: var(--dw); height: var(--dw); margin: 0; }
+.island .bubble { min-height: 0; box-shadow: 0 4px 0 rgba(0, 0, 0, .12), 0 10px 24px rgba(0, 0, 0, .18); border-color: transparent; }
+.island .bubble::before { border: 0; }
+
+/* Liggend: Dammie links op zijn strandje, ballon erboven. */
+.island.wide .dammie { left: 0; width: var(--strip); flex-direction: column-reverse; align-items: center; gap: 0; }
+.island.wide .bubble { flex: none; max-width: calc(100% - 20px); justify-content: center; text-align: center; margin-bottom: 4px; }
+.island.wide .bubble::before, .game.island.wide .side .bubble::before { left: 50%; top: auto; bottom: -8px; transform: translateX(-50%) rotate(-45deg); }
+.island.wide .bubble-text { font-size: 1.12rem; line-height: 1.28; }
+
+/* Staand: Dammie linksonder op zijn eigen eilandje, ballon ernaast. */
+.island.tall .dammie { width: auto; right: 12px; align-items: flex-end; gap: 6px; }
+.island.tall .bubble { margin-bottom: calc(var(--dw) * .42); }
+.island.tall .dammie-face { flex: none; }
+
+/* ---------- Knoppen: in de hoeken ---------- */
+
+.island .bar > .icon-btn, .island .bar > .bar-right { position: absolute; top: max(10px, env(safe-area-inset-top)); z-index: 3; }
+.island .bar > :first-child { left: max(10px, env(safe-area-inset-left)); }
+.island .bar > :last-child { right: max(10px, env(safe-area-inset-right)); }
+.island .icon-btn { width: 60px; height: 60px; font-size: 1.8rem; border-color: transparent; box-shadow: 0 3px 0 rgba(0, 0, 0, .2); }
+.island .turn, .island .progress { position: absolute; z-index: 2; border-color: transparent; }
+.island .turn { font-size: 1.1rem; padding: 7px 14px; }
+.island .progress { padding: 8px 12px; border-radius: 999px; background: var(--card); }
+.island.wide .turn, .island.wide .progress { left: calc(var(--strip) / 2); top: calc(var(--cy) + var(--u) * 2.02); transform: translateX(-50%); max-width: calc(var(--strip) - 12px); width: max-content; flex: none; flex-wrap: wrap; }
+.island.tall .turn, .island.tall .progress { left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 30px); transform: translate(-50%, -50%); max-width: calc(100% - 160px); width: max-content; }
+.island.lesson.tall .progress { max-width: calc(100% - 290px); left: calc(50% - 34px); flex-wrap: wrap; }
+.island .actions { position: absolute; z-index: 3; }
+.island.wide .actions { left: 10px; bottom: max(12px, env(safe-area-inset-bottom)); width: calc(var(--strip) - 20px); }
+.island.wide .choice-buttons { grid-template-columns: 1fr; gap: 8px; }
+.island.tall .actions { right: 12px; left: calc(var(--dw) + 14px); bottom: max(12px, env(safe-area-inset-bottom)); }
+.island .actions .big-btn { min-height: 60px; padding: 8px 12px; font-size: 1.2rem; }
+@media (max-width: 600px), (max-height: 600px) {
+  .island .icon-btn { width: 52px; height: 52px; font-size: 1.5rem; }
+  .island .bubble { padding: 8px 12px; }
+  .island .bubble-text, .island.wide .bubble-text { font-size: 1rem; line-height: 1.25; }
+  .island .actions .big-btn { min-height: 50px; font-size: 1.05rem; }
+  .island.lesson.tall .progress { max-width: calc(100% - 230px); left: calc(50% - 30px); padding: 6px 8px; gap: 4px; }
+}
+
+/* ---------- Buit: schatkist en strandlaken ---------- */
+
+.island .loot { position: static; display: block; }
+.island .loot-tray {
+  position: absolute;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.island .loot-tray:first-child { left: var(--kx); top: var(--ky); width: calc(var(--u) * 1.4); height: calc(var(--u) * 1.3); }
+.island .loot-tray:first-child .loot-coins, .island .loot-owner { display: none; }
+.loot-count { display: none; }
+.island .loot-count {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: -4%;
+  bottom: -6%;
+  min-width: calc(var(--u) * .5);
+  height: calc(var(--u) * .5);
+  padding: 0 calc(var(--u) * .08);
+  border-radius: 999px;
+  background: #fffdf7;
+  color: #123248;
+  font-weight: 800;
+  font-size: calc(var(--u) * .32);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, .25);
+}
+.island .loot-tray.empty .loot-count { display: none; }
+.island .loot-tray:nth-child(2) .loot-count { right: calc(var(--u) * -.3); }
+.island .loot-tray:nth-child(2) {
+  left: var(--tx);
+  top: var(--ty);
+  width: calc(var(--u) * 1.62);
+  height: calc(var(--u) * .56);
+  border-radius: 6px;
+  background: repeating-linear-gradient(90deg, #3a9fd6 0 12.5%, #7cc6ea 12.5% 25%);
+  box-shadow: 0 2px 3px rgba(80, 50, 10, .35);
+}
+.island .loot-tray:nth-child(2) .loot-coins { width: 100%; height: 100%; min-height: 0; padding: 0 4% 0 14%; }
+.island .loot-tray:nth-child(2) .loot-coin { flex: 0 1 calc(var(--u) * .36); width: auto; min-width: 2px; height: calc(var(--u) * .36); margin-left: 0; background: none; box-shadow: none; position: relative; }
+.island .loot-tray:nth-child(2) .loot-coin::before { content: ""; position: absolute; left: calc(var(--u) * -.18); top: calc(var(--u) * -.14); width: calc(var(--u) * .66); height: calc(var(--u) * .66); background: url(eiland/stuk-w.webp) 0 0 / 100% 100%; }
+.island .loot-tray:nth-child(2) .loot-coin.black::before { background-image: url(eiland/stuk-b.webp); }
+.island .loot-tray.bump { animation: islandbump .3s ease-out; }
+@keyframes islandbump { 40% { transform: translate(-50%, -50%) scale(1.12); } }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-board="eiland"] .piece.crowning .disc, [data-board="eiland"] .piece.hop .disc, .island .loot-tray.bump { animation: none; }
+}

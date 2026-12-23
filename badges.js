@@ -94,7 +94,7 @@ export function badgeHow(badge) {
 // ---------------------------------------------------------------------------
 // Bordthema's. Alleen het bord verandert: de schijven blijven altijd wit en
 // zwart, zodat het kind ze goed uit elkaar houdt. Een thema gaat open met
-// een badge (`unlock`); Hout heb je vanaf het begin.
+// een badge (`unlock`); Eiland en Hout heb je vanaf het begin.
 //
 // Kleuren (worden CSS-variabelen --b-...; zie style.css, "Het bord"):
 //   light-a/b  lichte velden   dark-a/b  donkere velden (hier staan de stukken)
@@ -111,6 +111,21 @@ export const BOARD_COLOR_KEYS = [
 const WOOD_GRAIN = 'repeating-linear-gradient(92deg, rgba(0, 0, 0, .05) 0 2px, transparent 2px 9px)';
 
 export const BOARD_THEMES = [
+  {
+    // Dammies eiland: het gewone bord voor iedereen. In het spel is dit een
+    // heel landschap (island.js); deze kleuren zijn voor de kleine bordjes.
+    id: 'eiland',
+    name: 'Eiland',
+    icon: '🏝️',
+    unlock: null,
+    colors: {
+      'light-a': '#fff0cd', 'light-b': '#f3d7a0',
+      'dark-a': '#2fa79a', 'dark-b': '#1c8286',
+      'last-a': '#46a99b', 'last-b': '#2f8f8c',
+      'frame-a': '#c67d42', 'frame-b': '#96562a', 'frame-top': '#d98f4e', 'frame-edge': '#6b3a18',
+      pattern: WOOD_GRAIN,
+    },
+  },
   {
     id: 'hout',
     name: 'Hout',
@@ -186,7 +201,7 @@ export function themeUnlocked(theme, progress) {
   return !theme.unlock || hasBadge(badgeById(theme.unlock), progress);
 }
 
-// Het bord waarop het kind speelt: het gekozen thema, of Hout als dat
+// Het bord waarop het kind speelt: het gekozen thema, of Eiland als dat
 // (nog) niet open is of niet bestaat.
 export function boardThemeFor(progress, chosenId) {
   const theme = boardThemeById(chosenId);

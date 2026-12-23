@@ -25,6 +25,7 @@ import { nowYou } from './dammie.js';
 import { speak, playSound } from './speech.js';
 import { newBadges } from './badges.js';
 import { badgeNote } from './rewards-ui.js';
+import { mountIsland } from './island.js';
 import { createLootTray, flyStars, cheer, confetti, starsOneByOne, FEAST_TEXT } from './celebrate.js';
 
 export const starRow = (n, max = 3) =>
@@ -136,7 +137,9 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
   const tray = loot ? createLootTray([{ holds: 'b', owner: 'w', label: FEAST_TEXT.lootMine }]) : null;
   const side = el('div', { class: 'side' }, [bar, dammie, tray?.element, actions]);
   const boardWrap = el('div', { class: 'board-wrap' });
-  app.replaceChildren(el('main', { class: `screen game lesson${tray ? ' has-loot' : ''}` }, [side, boardWrap]));
+  const main = el('main', { class: `screen game lesson${tray ? ' has-loot' : ''}` }, [side, boardWrap]);
+  app.replaceChildren(main);
+  const island = mountIsland(main, { mode: 'treat' }); // dieren rusten; Ã©Ã©n na een goede oplossing
 
   let state = null;
   let busy = false;
@@ -145,11 +148,13 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
 
   // Bord en buitbakje samen bijwerken.
   function show(game, pop = true) {
+    island.setSize(game.size);
     view.setGame(game);
     tray?.update(state.start.board, game.board, { pop });
   }
 
   const view = createBoardView(boardWrap, {
+    awake: 'all',
     onMove: handleMove,
     lootTarget: tray ? (color, extra) => tray.target(color, extra) : null,
     onFeedback: (result, g) => {
@@ -316,6 +321,7 @@ export function createExerciseScreen(app, { exercises, backLabel, backIcon = 'ðŸ
     if (lastSquare) view.burstAt(lastSquare, 'stars');
     cheer(dammie, 'cheer', 1100);
     react('solved');
+    island.treat();
     const from = (lastSquare && view.squareCenter(lastSquare)) || centerOf(view.element);
     flyStars(from, dots.querySelector(`[data-i="${index}"]`), got);
     onSolved(index, got, screen);

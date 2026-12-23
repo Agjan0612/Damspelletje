@@ -125,9 +125,9 @@ const FACES = {
 
 export const DAMMIE_SVG = `
 <svg viewBox="0 0 64 64" aria-hidden="true">
-  <circle cx="32" cy="34" r="27" fill="#7a4a24"/>
+  <g class="flat"><circle cx="32" cy="34" r="27" fill="#7a4a24"/>
   <circle cx="32" cy="31" r="27" fill="#fff6e6" stroke="#7a4a24" stroke-width="2.5"/>
-  <circle cx="32" cy="31" r="19" fill="none" stroke="#e7d3b3" stroke-width="2.5"/>
+  <circle cx="32" cy="31" r="19" fill="none" stroke="#e7d3b3" stroke-width="2.5"/></g>
   <circle class="cheek" cx="18" cy="35" r="3" fill="#f6b8a8" opacity=".8"/><circle class="cheek" cx="46" cy="35" r="3" fill="#f6b8a8" opacity=".8"/>
   ${MOODS.map((m) => `<g class="mood mood-${m}">${FACES[m]}</g>`).join('\n  ')}
 </svg>`;
