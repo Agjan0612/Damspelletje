@@ -33,28 +33,51 @@ if WHO=='krab':
     fr=[(2*math.pi*i/8,0,1) for i in range(8)]+[(0,.35,0),(0,1,0),(0,0,0)]
     for i,f in enumerate(fr): crab(*f); render(f'{OUT}/krab-{i:02d}.png',SM,True)
 elif WHO in('aap','aapje'):
-    a=WHO=='aap'; fur=noisy(mat('fu',rough=.6),[(.3,'#a5673a' if a else '#d19a5c'),(.7,'#7d4824' if a else '#a86f38')],(5,5,5),bump=.25); skin=mat('sk','#ffd9ae',.45,sss=.1); pink=mat('pi','#ff9d8a',.5)
-    cam(1.9,(int(280*Q),int(340*Q)),target=(0,.35,.33)); TL=math.radians(-42)   # met de stam mee naar achteren
-    def ape(ph,climb,wave,wag):
-        clear(); q=bpy.data.objects.new('q',None); link(q); old=set(bpy.data.objects); L=.055*math.sin(ph)*climb; b=.02*math.sin(ph*2)*climb
-        ball((0,-.17,.34+b),.23,fur,(1,.85,1.2)); ball((0,-.27,.33+b),.17,skin,(.95,.75,1.15))
-        hz=.78+b; ball((0,-.24,hz),.27,fur,(1.05,.95,.98)); tilt=.03*math.sin(ph)*climb
-        for x in(-1,1): ball((x*.29,-.2,hz+.02),.1,fur,(.8,.5,1),24); ball((x*.3,-.24,hz+.02),.065,skin,(.8,.5,1),24); ball((x*.095,-.42,hz+.055),.12,skin,(1,.6,1.1),24)
-        ball((0,-.42,hz-.08),.15,skin,(1.2,.75,.8)); 
-        for x in(-1,1): ball((x*.09,-.495,hz+.05),.045,dark,(1,.6,1.25),20); ball((x*.09-.012,-.525,hz+.075),.015,white,seg=10); ball((x*.19,-.46,hz-.05),.04,pink,(1,.5,.7),16); ball((x*.028,-.535,hz-.035),.012,dark,seg=8)
-        tube([(-.08,-.525,hz-.085),(0,-.535,hz-.13),(.08,-.525,hz-.085)],.015,dark,res=3)
-        for i in(-1,0,1): tube([(i*.03,-.25,hz+.24),(i*.05,-.27,hz+.31),(i*.1,-.3,hz+.33)],.02,fur,res=3)
-        for x in(-1,1):
-            z=1.02+x*L*2.2
-            if x>0 and wave is not None: h=(.5+.09*wave,-.3,hz+.2-abs(wave)*.03); m=(.44,-.25,.5)
-            else: h=(x*.13,-.1,z); m=(x*.42,-.15,.72+x*L)
-            tube([(x*.17,-.17,.5+b),m,h],.058,fur,res=5); ball(h,.08,skin,seg=20)
-            f=(x*.17,-.12,-.02-x*L*2); tube([(x*.12,-.18,.2+b),(x*.36,-.24,.16-x*L),f],.066,fur,res=5); ball((f[0],f[1]-.05,f[2]),.088,skin,(1,1.2,.8),20)
-        tube([(0,-.05,.14),(-.3,.0,-.05),(-.5+wag*.05,-.05,.12),(-.52+wag*.1,-.08,.36),(-.38+wag*.1,-.1,.38)],.036,fur,res=5)
-        for o in set(bpy.data.objects)-old: o.parent=q
-        q.rotation_euler=(TL,0,0)
-    fr=[(2*math.pi*i/8,1,None,math.sin(2*math.pi*i/8)) for i in range(8)]+[(0,0,None,0)]+[(0,0,w,w) for w in(-1,0,1)]
-    for i,f in enumerate(fr): ape(*f); render(f'{OUT}/{WHO}-{i:02d}.png',SM,True)
+    a=WHO=='aap'; fur=noisy(mat('fu',rough=.6),[(.3,'#87492a' if a else '#a8623a'),(.7,'#5f2f18' if a else '#7f4424')],(5,5,5),bump=.25); skin=mat('sk','#ffd9ae',.45,sss=.1); pink=mat('pi','#ff9d8a',.5)
+    cam(1.9,(int(320*Q),int(340*Q)),target=(.2,.35,.33)); TL=math.radians(-42); R0=.2 if a else .27   # met de stam mee naar achteren; R0 = dikte van de stam
+    hold=mat('ho'); lerp=lambda p,q,t: p+(q-p)*t
+    def group(objs_before,parent,loc,yaw,roll=0):
+        q=bpy.data.objects.new('g',None); link(q); q.location=loc; q.rotation_euler=(0,roll,yaw); q.parent=parent
+        for o in set(bpy.data.objects)-objs_before-{q}: o.parent=q
+        return q
+    def ape(yaw,x0,y0,hands,feet,headyaw,roll=0,tail=0,elbow=None,lift=0):
+        """yaw: 0 = gezicht naar ons, pi = rug naar ons. hands/feet: waar ze zijn, gemeten vanaf de stam (L, R van de AAP)"""
+        clear(); root=bpy.data.objects.new('q',None); link(root); z0=.34+lift
+        rot=lambda px,py: (px*math.cos(yaw)-py*math.sin(yaw), px*math.sin(yaw)+py*math.cos(yaw))
+        old=set(bpy.data.objects)
+        ball((0,0,0),.23,fur,(1,.85,1.2)); ball((0,-.1,-.01),.17,skin,(.95,.75,1.15))
+        tube([(0,.14,-.16),(.1,.3,-.32),(.34+tail*.05,.3,-.24),(.46+tail*.08,.28,.02),(.34+tail*.08,.28,.12)],.036,fur,res=5)
+        group(old,root,(x0,y0,z0),yaw,roll); old=set(bpy.data.objects)
+        ball((0,0,0),.27,fur,(1.05,.95,.98))
+        for x in(-1,1): ball((x*.29,.04,.02),.1,fur,(.8,.5,1),24); ball((x*.3,.0,.02),.065,skin,(.8,.5,1),24); ball((x*.095,-.18,.055),.12,skin,(1,.6,1.1),24)
+        ball((0,-.18,-.08),.15,skin,(1.2,.75,.8))
+        for x in(-1,1): ball((x*.09,-.255,.05),.045,dark,(1,.6,1.25),20); ball((x*.09-.012,-.285,.075),.015,white,seg=10); ball((x*.19,-.22,-.05),.04,pink,(1,.5,.7),16); ball((x*.028,-.295,-.035),.012,dark,seg=8)
+        tube([(-.08,-.285,-.085),(0,-.295,-.13),(.08,-.285,-.085)],.015,dark,res=3)
+        for i in(-1,0,1): tube([(i*.03,-.01,.24),(i*.05,-.03,.31),(i*.1,-.06,.33)],.02,fur,res=3)
+        group(old,root,(x0+roll*.4,y0,z0+.44),headyaw,roll*.6); old=set(bpy.data.objects)
+        for i,sd in enumerate((-1,1)):
+            sx,sy=rot(sd*.17,-.02); h=Vector(hands[i]); p=Vector((x0+sx,y0+sy,z0+.17)); ox,oy=rot(sd*.2,-.02)
+            m=elbow if (elbow and i==1) else (p+h)/2+Vector((ox,oy,.0))
+            tube([p,m,h],.058,fur,res=5); ball(h,.08,skin,seg=20)
+            sx,sy=rot(sd*.12,-.03); f=Vector(feet[i]); p=Vector((x0+sx,y0+sy,z0-.16)); ox,oy=rot(sd*.24,-.04)
+            tube([p,(p+f)/2+Vector((ox,oy,.05)),f],.066,fur,res=5); ball(f,.088,skin,(1,1,1.1),20)
+        for o in set(bpy.data.objects)-old: o.parent=root
+        t=lathe([(1e-4,-3),(R0,-3),(R0,3),(1e-4,3)],hold,(0,0,0),48); t.is_holdout=True; t.visible_shadow=False; t.parent=root   # achter de stam = onzichtbaar
+        root.rotation_euler=(TL,0,0)
+    A=.13; side=lambda x,z,q=-.35: (x*(R0+.045),R0*q,z)
+    def climbing(ph):
+        c=math.sin(ph); b=.02*math.cos(ph*2)
+        # rug naar ons: links van de aap is links op het scherm gespiegeld, dus hand 0 zit rechts
+        ape(math.pi,0,-R0-.2,(side(1,.92+A*c),side(-1,.92-A*c)),(side(1,.02-A*c),side(-1,.02+A*c)),math.pi,roll=.07*c,tail=c,lift=b)
+    n=12
+    for i in range(n): climbing(2*math.pi*i/n); render(f'{OUT}/{WHO}-{i:02d}.png',SM,True)
+    f=(0,-R0-.05,-.02)
+    X=R0+.3; yaw=math.radians(-90)
+    ape(yaw,X-.06,-.14,((.06,-R0-.03,1.02),(.1,-R0-.02,.6)),((.02,-R0-.05,.0),(.1,-R0-.04,.16)),yaw); render(f'{OUT}/{WHO}-12.png',SM,True)   # opzij, onderweg
+    yaw=math.radians(-34)
+    for j,w in enumerate((None,-1,0,1)):
+        h=(X+.24,-.36,.2) if w is None else (X+.4+.09*w,-.3,.98-abs(w)*.03); e=(X+.3,-.3,.4) if w is None else (X+.37,-.28,.6)
+        ape(yaw,X,-.16,((.03,-R0-.03,.8),h),((.0,-R0-.05,-.02),(.12,-R0-.06,.12)),math.radians(-8),roll=.12+(w or 0)*.025,tail=(w or 0)*.6,elbow=Vector(e)); render(f'{OUT}/{WHO}-{13+j}.png',SM,True)
 elif WHO=='vis':
     cam(1.5,(int(240*Q),int(130*Q)),tilt=0)
     for k,(c1,c2,c3) in enumerate((('#ff9a2e','#f4701a','#fffaf0'),('#ffe04a','#f7b91c','#3aa0ff'))):

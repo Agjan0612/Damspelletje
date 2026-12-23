@@ -55,6 +55,12 @@ Arnout gaf op 23 december 2026 akkoord op dit plan; stap 2 hieronder is gebouwd.
   - `isQuiet`: alles behalve de golven remt af als het kind een schijf vast heeft,
     er een zet bezig is of Dammie net iets zei.
   - Tik bij de vissen: ze schieten weg en komen terug.
+- **Feedback van Arnout (23 december), verwerkt:** krab "heel erg leuk", haai
+  "heel mooi". Aapjes klimmen nu met de rug naar ons toe (12 beeldjes), draaien
+  opzij en hangen aan een hand als ze zwaaien (de stam in Blender is een
+  onzichtbaar masker, zodat armen erachter verdwijnen). Vissen en haai staan op
+  een eigen doek ONDER het golvendoek, met waterkleur (`onder` in `pack.py`) en
+  schaduw op de bodem. Haai groter, vin kleiner, en sneller in beeld.
 - **Afwijkingen:** de steiger en het bootje zijn weg; de schatkist staat nu rechts
   (staand: rechtsonder). De knoppen "Meteen bekijken" zijn alleen voor de proef.
   Speeltafel, Ruimte, de kaart en het adviesdeel staan niet meer op de pagina

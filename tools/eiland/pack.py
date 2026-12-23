@@ -21,12 +21,18 @@ for v in 'lp':
 def strook(naam):
     fr=[Image.open(f) for f in sorted(glob.glob(f'out/{naam}-[0-9][0-9].png'))]
     if not fr: return
-    w,h=fr[0].size; S=Image.new('RGBA',(w*len(fr),h))
+    w,h=fr[0].size; per=(len(fr)+1)//2 if naam!='krab' else len(fr); S=Image.new('RGBA',(w*per,h*-(-len(fr)//per)))
     for i,f in enumerate(fr):
-        f.putalpha(f.getchannel('A').point(lambda a:0 if a<20 else min(255,int((a-20)*255/235)))); S.paste(f,(i*w,0))   # < 20 = ruis van de schaduwvanger
+        f.putalpha(f.getchannel('A').point(lambda a:0 if a<20 else min(255,int((a-20)*255/235)))); S.paste(f,(i%per*w,i//per*h))   # < 20 = ruis van de schaduwvanger
     S.save(o+naam+'.webp','WEBP',quality=86,method=6)
 for n in('krab','aap','aapje'): strook(n)
-for n in('vis-0','vis-1','haai'): sv(f'out/{n}.png',n+'.webp',q=88)
+# onder water: iets waziger en gemengd met de kleur van de zee
+from PIL import ImageFilter, ImageEnhance
+def onder(naam,kleur,mix,blur):
+    if not os.path.exists(f'out/{naam}.png'): return
+    im=Image.open(f'out/{naam}.png'); a=im.getchannel('A').filter(ImageFilter.GaussianBlur(blur)); c=im.convert('RGB').filter(ImageFilter.GaussianBlur(blur))
+    c=ImageEnhance.Color(c).enhance(1.5); c=Image.blend(c,Image.new('RGB',im.size,kleur),mix); c.putalpha(a); c.save(o+naam+'.webp','WEBP',quality=88,method=6)
+onder('vis-0','#4fe0dc',.15,1.4); onder('vis-1','#4fe0dc',.15,1.4); onder('haai','#1a86bd',.36,1.2)
 if os.path.exists('out/kaart-plate.png'): sv('out/kaart-plate.png','kaart.webp'); shutil.copy('out/kaart.json',o)
 for p in('sta','juich'): sv(f'out/dammie-{p}.png',f'dammie-{p}.webp',q=88)
 print({f:os.path.getsize(o+f)//1024 for f in sorted(os.listdir(o))}, sum(os.path.getsize(o+f) for f in os.listdir(o))//1024)

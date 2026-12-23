@@ -6,9 +6,9 @@ const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a = 0, b = 1) => Math.min
 // Waar alles gebeurt, voor een liggend (l) en een staand (p) scherm.
 const PLACES = {
   l: { crab: [-3.7, 2.3, 4.5], bay: [-6.95, 3.8, 1.15, .62], bigRest: .3, small: .66, low: 0,
-    shark: [[-10.6, -3.5], [-8.7, -3.6], [-7.3, -3.25], [-6.45, -3.7], [-7.1, -4.3], [-7.95, -3.8], [-7.2, -3.25], [-6.4, -4], [-6.5, -5.4], [-6.9, -7]] },
+    shark: [[-9.9, -3.5], [-8.7, -3.6], [-7.3, -3.25], [-6.45, -3.7], [-7.1, -4.3], [-7.95, -3.8], [-7.2, -3.25], [-6.4, -4], [-6.5, -5.2], [-6.8, -6.2]] },
   p: { crab: [-1.9, 1.6, 4.85], bay: [-4.7, 5.85, 1.5, .55], bigRest: .46, small: .6, low: .14,
-    shark: [[7.4, -5.7], [5, -6], [2.6, -5.75], [.4, -6.3], [-1.6, -6.1], [-1.7, -5.6], [.2, -5.55], [2.2, -6], [4.4, -5.8], [7.6, -6.3]] },
+    shark: [[6.7, -5.8], [5, -6], [2.6, -5.75], [.4, -6.3], [-1.6, -6.1], [-1.7, -5.6], [.2, -5.55], [2.2, -6], [4.4, -5.8], [7.6, -6.3]] },
 };
 
 const FRAG = `precision highp float;
@@ -38,7 +38,7 @@ void main(){
   }
   if(s>.15&&free>.02){                                               // lichtlijntjes op het water
     vec2 p=P*1.5+vec2(n(P+T*.12),n(P+9.-T*.1))*1.3; float l=1.-abs(n(p+T*.05)*2.-1.);
-    over(o,vec3(1.),.13*smoothstep(.9,1.,l)*smoothstep(.15,.6,s));
+    over(o,vec3(1.),(.13+.2*smoothstep(1.55,.9,s))*smoothstep(.9,1.,l)*smoothstep(.15,.6,s));
   }
   gl_FragColor=o*free;
 }`;
@@ -62,10 +62,10 @@ function createWaves(canvas) {
   };
 }
 
-export function createLife({ seaCanvas, canvas, isQuiet, calm }) {
-  const ctx = canvas.getContext('2d'), waves = createWaves(seaCanvas), sets = {}, img = {};
-  let L = null, S = null, id = 'l', T = 0, speed = 0, odd = false, act = null, rest = 3, turn = 0, wish = null;
-  const crab = { x: 0, f: 8, dir: 1 }, big = { at: 0, f: 8 }, baby = { at: 0, f: 8 }, shark = { on: false, trail: [] };
+export function createLife({ seaCanvas, underCanvas, canvas, isQuiet, calm }) {
+  const top = canvas.getContext('2d'), under = underCanvas.getContext('2d'), waves = createWaves(seaCanvas), sets = {}, img = {};
+  let ctx = top, L = null, S = null, id = 'l', T = 0, speed = 0, odd = false, act = null, rest = 3, turn = 0, wish = null;
+  const crab = { x: 0, f: 8, dir: 1 }, big = { at: 0, f: 13, k: .92 }, baby = { at: 0, f: 13, k: .66 }, shark = { on: false, trail: [] };
   const fish = Array.from({ length: 5 }, (_, i) => ({ a: i * 1.02 + (i % 2) * .25, r: .62 + .42 * ((i * 2) % 5) / 4, dy: (((i * 3) % 5) / 4 - .5) * .45, kind: i % 5 === 1 || i === 4 ? 1 : 0, tail: i, h: 0, size: .5 + .08 * ((i * 2) % 3), flee: 9, fx: 0, fy: 0 }));
   let swim = 0;
 
@@ -73,8 +73,6 @@ export function createLife({ seaCanvas, canvas, isQuiet, calm }) {
     const [d, mask, crown] = await Promise.all([fetch(`img/eiland-${v}.json`).then((r) => r.json()), loadImage(`img/eiland-${v}-masker.webp`), loadImage(`img/eiland-${v}-kruin.webp`)]);
     d.mask = mask; d.crown = crown; d.fine = refine(d); sets[v] = d;
   })]).then(() => {
-    // haai onder water: blauwer
-    const c = document.createElement('canvas'); c.width = img.haai.width; c.height = img.haai.height; const g = c.getContext('2d'); g.drawImage(img.haai, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#1585b88c'; g.fillRect(0, 0, c.width, c.height); img.haai = c;
     use(id); if (calm && L) still();
   });
 
@@ -88,15 +86,19 @@ export function createLife({ seaCanvas, canvas, isQuiet, calm }) {
 
   function use(v) {
     id = v; if (!sets[v]) return; S = sets[v]; waves?.load(S.fine.out, S.fine.W, S.fine.H, S.mask); const P = PLACES[v];
-    act = null; rest = Math.max(rest, 2); shark.on = false; swim = 0; crab.x = P.crab[0]; crab.f = 8; big.at = P.bigRest; baby.at = P.low; big.f = baby.f = 8; for (const f of fish) f.x = undefined;
+    act = null; rest = Math.max(rest, 2); shark.on = false; swim = 0; crab.x = P.crab[0]; crab.f = 8; big.at = P.bigRest; baby.at = P.low; big.f = baby.f = 13; baby.k = P.small; for (const f of fish) f.x = undefined;
   }
 
   // --- wie doet wat. Elke beurt is een generator: yield = wacht op het volgende beeldje, dt komt terug
   function* walk(from, to, v) { for (let x = from; Math.abs(to - x) > .01;) { const dt = yield; const s = Math.sign(to - x) * Math.min(Math.abs(to - x), v * dt); x += s; crab.x = x; crab.dist = (crab.dist || 0) + s; crab.f = ((Math.floor(crab.dist * 9) % 8) + 8) % 8; } crab.f = 10; }
   function* pause(sec) { for (let t = 0; t < sec;) t += yield; }
   function* snip(n) { for (let i = 0; i < n; i++) { crab.f = 8; yield* pause(.12); crab.f = 9; yield* pause(.28); crab.f = 8; yield* pause(.08); crab.f = 10; yield* pause(.22); } }
-  function* climb(m, to, v) { while (Math.abs(to - m.at) > .002) { const dt = yield; const d = Math.sign(to - m.at) * Math.min(Math.abs(to - m.at), v * dt); m.at += d; m.dist = (m.dist || 0) + d * trunkLength(); m.f = ((Math.floor(m.dist * 8) % 8) + 8) % 8; } m.f = 8; }
-  function* wave(m, n) { for (let i = 0; i < n; i++) for (const f of [9, 10, 11, 10]) { m.f = f; yield* pause(.17); } m.f = 8; }
+  function* climb(m, to, v) { // zijkant -> rug naar ons -> klimmen -> weer opzij gaan hangen
+    m.f = 12; yield* pause(.28);
+    while (Math.abs(to - m.at) > .002) { const dt = yield; const d = Math.sign(to - m.at) * Math.min(Math.abs(to - m.at), v * dt / trunkLength()); m.at += d; m.dist = (m.dist || 0) + d * trunkLength(); m.f = ((Math.floor(m.dist * 22 / m.k) % 12) + 12) % 12; }
+    m.f = 12; yield* pause(.28); m.f = 13;
+  }
+  function* wave(m, n) { for (let i = 0; i < n; i++) for (const f of [14, 15, 16, 15]) { m.f = f; yield* pause(.17); } m.f = 13; }
   function* both(...g) { for (const q of g) q.next(); let live = g; while (live.length) { const dt = yield; live = live.filter((q) => !q.next(dt).done); } }
   function* chain(...g) { for (const q of g) yield* q; }
   const ACTS = {
@@ -104,12 +106,12 @@ export function createLife({ seaCanvas, canvas, isQuiet, calm }) {
     vissen: function* () { for (let t = 0; t < 14;) { const dt = yield; t += dt; swim = .62 * ease(clamp(t / 2)) * ease(clamp((14 - t) / 3)); } swim = 0; },
     haai: function* () {
       const P = PLACES[id].shark; shark.on = true; shark.trail = []; let k = 0; const at = (q) => { const i = Math.min(P.length - 2, q | 0), t = q - i, p = [P[Math.max(0, i - 1)], P[i], P[i + 1], P[Math.min(P.length - 1, i + 2)]]; return [0, 1].map((c) => .5 * (2 * p[1][c] + (p[2][c] - p[0][c]) * t + (2 * p[0][c] - 5 * p[1][c] + 4 * p[2][c] - p[3][c]) * t * t + (3 * p[1][c] - p[0][c] - 3 * p[2][c] + p[3][c]) * t ** 3)); };
-      while (k < P.length - 1) { const dt = yield; const [x, y] = at(k), [x2, y2] = at(Math.min(P.length - 1.001, k + .04)), dx = x2 - x, dy = (y2 - y) / COS, l = Math.hypot(dx, dy) || .01; k += Math.min(.1, .62 * dt * .04 / l); shark.x = x; shark.y = y; shark.h = Math.atan2(dy, dx); shark.t = (shark.t || 0) + dt; const e = shark.trail[0]; for (const q of shark.trail) q.t += dt; if (!e || Math.hypot(e.x - x, e.y - y) > .08) shark.trail.unshift({ x, y, h: shark.h, t: 0 }); while (shark.trail.length && shark.trail.at(-1).t > 3) shark.trail.pop(); }
+      while (k < P.length - 1) { const dt = yield; const [x, y] = at(k), [x2, y2] = at(Math.min(P.length - 1.001, k + .04)), dx = x2 - x, dy = (y2 - y) / COS, l = Math.hypot(dx, dy) || .01; k += Math.min(.1, .55 * dt * .04 / l); shark.x = x; shark.y = y; shark.h = Math.atan2(dy, dx); shark.t = (shark.t || 0) + dt; const e = shark.trail[0]; for (const q of shark.trail) q.t += dt; if (!e || Math.hypot(e.x - x, e.y - y) > .08) shark.trail.unshift({ x, y, h: shark.h, t: 0 }); while (shark.trail.length && shark.trail.at(-1).t > 3) shark.trail.pop(); }
       shark.on = false;
     },
-    aapjes: function* () { const { bigRest: R, low } = PLACES[id]; yield* both(chain(climb(big, .96, .17), pause(1.6), climb(big, R, .17), pause(.5), wave(big, 3)), chain(pause(1.2), climb(baby, low + .22, .1), wave(baby, 2), climb(baby, low, .1))); },
+    aapjes: function* () { const { bigRest: R, low } = PLACES[id]; yield* both(chain(climb(big, .96, .42), pause(1.4), climb(big, R, .42), pause(.5), wave(big, 3)), chain(pause(1.2), climb(baby, low + .2, .26), wave(baby, 2), pause(3), climb(baby, low, .26))); },
   };
-  const ORDER = ['krab', 'aapjes', 'haai', 'vissen'];
+  const ORDER = ['haai', 'krab', 'aapjes', 'vissen'];
   function begin(name) { act = ACTS[name](); act.name = name; act.next(); }
 
   // --- tekenen
@@ -118,20 +120,23 @@ export function createLife({ seaCanvas, canvas, isQuiet, calm }) {
   function sprite(im, count, f, x, y, wide) { const w = im.width / count, h = wide * im.height / w; ctx.drawImage(im, f * w, 0, w, im.height, x - wide / 2, y - h / 2, wide, h); }
   /** een plaatje van boven, gedraaid in het vlak van de zee, met een kwispelende staart */
   function swimmer(im, x, y, h, wide, phase, amp, shadow) {
-    const n = 20, sw = im.width / n, dw = wide / n, hh = wide * im.height / im.width;
+    const n = 24, sw = im.width / n, dw = wide / n, hh = wide * im.height / im.width;
     ctx.save(); ctx.translate(x, y); ctx.scale(1, COS); ctx.rotate(h);
-    if (shadow) { ctx.save(); ctx.rotate(-h); ctx.translate(shadow, shadow * 1.3); ctx.rotate(h); ctx.fillStyle = '#06486b'; ctx.globalAlpha *= .22; ctx.beginPath(); ctx.ellipse(-wide * .02, 0, wide * .36, wide * .11, 0, 0, TAU); ctx.fill(); ctx.restore(); }
-    for (let i = 0; i < n; i++) { const b = 1 - (i + .5) / n, off = amp * wide * b * b * Math.sin(phase - b * 2.4); ctx.drawImage(im, i * sw, 0, sw, im.height, -wide / 2 + i * dw, off - hh / 2, dw * 1.06, hh); }
+    if (shadow) { // zachte schaduw op de bodem: hoe verder weg, hoe dieper het water lijkt
+      ctx.save(); ctx.rotate(-h); ctx.translate(shadow, shadow * 1.5); ctx.rotate(h); ctx.scale(wide * .46, wide * .19); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, '#04506e70'); g.addColorStop(.5, '#04506e48'); g.addColorStop(1, '#04506e00'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, TAU); ctx.fill(); ctx.restore();
+    }
+    for (let i = 0; i < n; i++) { const b = 1 - (i + .5) / n, off = amp * wide * b * b * Math.sin(phase - b * 2.4) + .006 * Math.sin(T * 2.2 + i * .55 + x * 3); // plus een rimpeling van het water
+      ctx.drawImage(im, i * sw, 0, sw, im.height, -wide / 2 + i * dw, off - hh / 2, dw * 1.06, hh); }
     ctx.restore();
   }
   function drawShark() {
     if (!shark.on || shark.x === undefined) return; const { x, y, h, t = 0 } = shark, c = Math.cos(h), s = Math.sin(h) * COS;
-    ctx.globalAlpha = 1; swimmer(img.haai, x, y + .12, h, 1.7, t * 4, .085, .16);
+    ctx = under; swimmer(img.haai, x, y + .1, h, 2.25, t * 3.4, .08, .24); ctx = top;
     // V-spoor
-    ctx.strokeStyle = '#fff'; ctx.lineCap = 'butt'; for (const sd of [-1, 1]) for (let i = 1; i < shark.trail.length; i++) { const [p, q] = [shark.trail[i - 1], shark.trail[i]], o = (e) => [e.x - Math.sin(e.h) * sd * (.05 + e.t * .13), e.y + Math.cos(e.h) * COS * sd * (.05 + e.t * .13)]; ctx.globalAlpha = .55 * (1 - q.t / 3); ctx.lineWidth = .035; ctx.beginPath(); ctx.moveTo(...o(p)); ctx.lineTo(...o(q)); ctx.stroke(); }
+    ctx.strokeStyle = '#fff'; ctx.lineCap = 'butt'; for (const sd of [-1, 1]) for (let i = 1; i < shark.trail.length; i++) { const [p, q] = [shark.trail[i - 1], shark.trail[i]], o = (e) => [e.x - Math.sin(e.h) * sd * (.06 + e.t * .15), e.y + Math.cos(e.h) * COS * sd * (.06 + e.t * .15)]; ctx.globalAlpha = .55 * (1 - q.t / 3); ctx.lineWidth = .035; ctx.beginPath(); ctx.moveTo(...o(p)); ctx.lineTo(...o(q)); ctx.stroke(); }
     // vin: rechtop op het water (omhoog telt op het scherm half)
-    const g = (a, z) => [x + c * a, y + s * a - z * .5]; ctx.globalAlpha = .4; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, y, .07 + .19 * Math.abs(c), .05 + .15 * Math.abs(Math.sin(h)), 0, 0, TAU); ctx.fill();
-    ctx.globalAlpha = 1; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(...g(.21, 0)); ctx.quadraticCurveTo(...g(.09, .5), ...g(-.2, .74)); ctx.quadraticCurveTo(...g(-.1, .32), ...g(-.19, 0)); ctx.closePath(); ctx.fillStyle = '#6f9cb8'; ctx.strokeStyle = '#6f9cb8'; ctx.lineWidth = .07; ctx.stroke(); ctx.fill(); ctx.strokeStyle = '#b4d3e4'; ctx.lineWidth = .025; ctx.beginPath(); ctx.moveTo(...g(.2, .08)); ctx.quadraticCurveTo(...g(.08, .5), ...g(-.19, .73)); ctx.stroke();
+    const g = (a, z) => [x + c * a * .95, y + s * a * .95 - z * .3]; ctx.globalAlpha = .4; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, y, .07 + .19 * Math.abs(c), .05 + .15 * Math.abs(Math.sin(h)), 0, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 1; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(...g(.21, 0)); ctx.quadraticCurveTo(...g(.09, .5), ...g(-.2, .74)); ctx.quadraticCurveTo(...g(-.1, .32), ...g(-.19, 0)); ctx.closePath(); ctx.fillStyle = '#6f9cb8'; ctx.strokeStyle = '#6f9cb8'; ctx.lineWidth = .055; ctx.stroke(); ctx.fill(); ctx.strokeStyle = '#b4d3e4'; ctx.lineWidth = .025; ctx.beginPath(); ctx.moveTo(...g(.2, .08)); ctx.quadraticCurveTo(...g(.08, .5), ...g(-.19, .73)); ctx.stroke();
   }
   function moveFish(dt, real) {
     const [bx, by, rx, ry] = PLACES[id].bay;
@@ -143,18 +148,20 @@ export function createLife({ seaCanvas, canvas, isQuiet, calm }) {
     }
   }
   function draw() {
-    const d = canvas.width / L.w; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.setTransform(L.u * d, 0, 0, L.u * d, L.cx * d, L.cy * d);
-    for (const f of [...fish].sort((a, b) => a.y - b.y)) if (f.x !== undefined) { ctx.globalAlpha = 1; swimmer(img[`vis-${f.kind}`], f.x, f.y, f.h, f.size * 1.5, f.ph, .1, .09); }
+    for (const [c, k] of [[underCanvas, under], [canvas, top]]) { const d = c.width / L.w; k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, c.width, c.height); k.setTransform(L.u * d, 0, 0, L.u * d, L.cx * d, L.cy * d); }
+    ctx = under; for (const f of [...fish].sort((a, b) => a.y - b.y)) if (f.x !== undefined) swimmer(img[`vis-${f.kind}`], f.x, f.y, f.h, f.size * 1.5, f.ph, .1, .2);
+    ctx = top;
     drawShark(); ctx.globalAlpha = 1;
     sprite(img.krab, 11, crab.f, crab.x, PLACES[id].crab[2] - .1, 1.25);
-    for (const [m, im, k] of [[baby, img.aapje, PLACES[id].small], [big, img.aap, .92]]) { const [x, y] = onTrunk(m.at), w = k * 1.9 * 280 / 340; sprite(im, 12, m.f, x, y - .468 * k, w); }
+    // plaatje: 9 naast elkaar, 2 rijen; de stam loopt op .2 links van het midden. Het kleintje hangt aan de andere kant.
+    for (const [m, im, flip] of [[baby, img.aapje, -1], [big, img.aap, 1]]) { const [x, y] = onTrunk(m.at), k = m.k, w = im.width / 9, h = im.height / 2; ctx.save(); ctx.translate(x, y); ctx.scale(flip * k, k); ctx.drawImage(im, m.f % 9 * w, (m.f / 9 | 0) * h, w, h, .2 - 1.9 * w / h / 2, -.468 - .95, 1.9 * w / h, 1.9); ctx.restore(); }
     const [a, b, c, e] = S.kruin; ctx.drawImage(S.crown, a, b, c - a, e - b);
   }
   function still() { swim = 0; moveFish(0, 0); draw(); waves?.draw(L, 2.6); }
 
   return {
     ready, shoreAt,
-    layout(l, v) { L = l; const r = window.devicePixelRatio || 1; for (const [c, q] of [[canvas, Math.min(r, 2)], [seaCanvas, Math.min(r, 1.5)]]) { c.width = Math.round(l.w * q); c.height = Math.round(l.h * q); } if (v !== id || !S) use(v); if (S && img.krab) still(); },
+    layout(l, v) { L = l; const r = window.devicePixelRatio || 1; for (const [c, q] of [[canvas, Math.min(r, 2)], [underCanvas, Math.min(r, 2)], [seaCanvas, Math.min(r, 1.5)]]) { c.width = Math.round(l.w * q); c.height = Math.round(l.h * q); } if (v !== id || !S) use(v); if (S && img.krab) still(); },
     frame(real) {
       if (!S || !L || !img.haai || !sets[id]) return; T += real; speed += ((isQuiet() ? 0 : 1) - speed) * clamp(real * 4); const dt = real * (speed < .02 ? 0 : speed);
       if (act) { if (act.next(dt).done) { act = null; rest = 4 + Math.random() * 3; } } else if (wish) { begin(wish); wish = null; } else if ((rest -= dt) < 0) begin(ORDER[turn++ % ORDER.length]);
@@ -162,7 +169,7 @@ export function createLife({ seaCanvas, canvas, isQuiet, calm }) {
     },
     /** tik op het scherm: dichtbij de vissen schieten ze weg */
     tap(px, py) { if (!L) return false; const x = (px - L.cx) / L.u, y = (py - L.cy) / L.u; if (!fish.some((f) => Math.hypot(f.x - x, f.y - y) < .75)) return false; for (const f of fish) { if (f.flee < 1.2) continue; const a = Math.atan2(f.y - y, f.x - x) + (f.tail - 2) * .12, r = .55 + .15 * f.tail % .6; f.fx = Math.cos(a) * r; f.fy = Math.sin(a) * r; f.flee = 0; } return true; },
-    show(name) { if (act?.name === name) return; act = null; shark.on = false; swim = 0; crab.f = 10; big.f = baby.f = 8; rest = 1; wish = name; },
+    show(name) { if (act?.name === name) return; act = null; shark.on = false; swim = 0; crab.f = 10; big.f = baby.f = 13; rest = 1; wish = name; },
     get busy() { return act?.name || null; },
     /** voor controle in de browser */
     peek: () => ({ act: act?.name || null, speed, crab: crab.x, big: big.at, shark: shark.on ? [shark.x, shark.y] : null, fish: fish.map((f) => [f.x, f.y]) }),

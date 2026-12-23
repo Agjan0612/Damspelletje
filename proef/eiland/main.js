@@ -115,7 +115,7 @@ const look = (d, x, y) => { const l = Math.hypot(x, y) || 1, e = d?.querySelecto
 stage.addEventListener('pointermove', (e) => { const r = stage.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; for (const d of pieces.children) if (d._ && d.classList.contains('awake')) look(d, x - d._[0], y - d._[1]); const D = layout.d, a = x - D.dl - D.dw / 2, b = y - D.dt - D.dw / 2, l = Math.hypot(a, b) || 1; $('dp').style.transform = `translate(${a / l * 4 - 2}px,${b / l * 4 + 2}px)`; });
 
 // leven op het eiland: stil als het kind een schijf vast heeft, er iets beweegt of Dammie praat
-const life = createLife({ seaCanvas: $('sea'), canvas: $('life'), calm, isQuiet: () => sel?.from != null || busy || performance.now() < talkUntil });
+const life = createLife({ seaCanvas: $('sea'), underCanvas: $('under'), canvas: $('life'), calm, isQuiet: () => sel?.from != null || busy || performance.now() < talkUntil });
 stage.addEventListener('click', (e) => { if (e.target.closest('button')) return; const r = stage.getBoundingClientRect(); life.tap(e.clientX - r.left, e.clientY - r.top); });
 for (const b of $('bar').querySelectorAll('[data-a]')) b.onclick = () => { sel = emptySelection(); mark(); life.show(b.dataset.a); };
 
